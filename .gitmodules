@@ -1,0 +1,3 @@
+[submodule "CodeBoarding"]
+	path = CodeBoarding
+	url = https://github.com/CodeBoarding/CodeBoarding.git
