@@ -38,13 +38,17 @@ All three sit behind the same `RendererHandle` (`setGraph`, `setCamera`) in `src
 | nb-pan, nb-zoom | the neighbourhood diagram |
 | nb-transition | before→after tween, 1.2 s each way, looping |
 
-It records `requestAnimationFrame` deltas and reports fps, p50, p95, p99, max and the share of frames over 20 ms. **Pass = p95 ≤ 17.5 ms.** A run with any frame of 400 ms or more is marked *invalid*: that's the browser throttling an off-screen page, not the renderer. "Copy as Markdown" puts the table, plus browser, GPU and screen details, on the clipboard for issue #3.
+It records `requestAnimationFrame` deltas and reports fps, p50, p95, p99, max and the share of frames over 20 ms. **Pass = p95 ≤ 17.5 ms.** A run with any frame of 400 ms or more is marked *invalid*. That's usually the browser throttling an off-screen page. If the idle check around the test passed, it's a real stall instead. "Copy as Markdown" puts the table, plus browser, GPU and screen details, on the clipboard for issue #3.
 
 ## How to measure
 
-1. Use a typical team laptop, on battery if that's how people work. Use a full-size Chrome window, with the tab in front and visible.
-2. Click **Run all renderers** and don't touch anything for about 2 minutes. Repeat at 2× and 5×.
-3. Paste the Markdown into issue #3.
+**Unattended (recommended):** start `npm run dev`, then in another terminal run `npm run bench`. This opens a separate Chrome window with background throttling off and runs 1×, 2× and 5×, about 6 minutes in all. It prints the Markdown to paste into issue #3.
+
+**By hand:** use a full-size Chrome window with the tab in front, click **Run all renderers**, and don't touch anything for about 2 minutes.
+
+Either way, use a typical team laptop, on battery if that's how people work. Each test checks the page's idle frame rate before and after it, and voids the result if the page itself got throttled.
+
+Results so far: [RESULTS-2026-12-07-m3max.md](RESULTS-2026-12-07-m3max.md).
 
 ## Known gaps, out of the box
 

@@ -123,3 +123,18 @@ export function runTest(test: Test, ctx: TestCtx): Promise<Stats> {
     setTimeout(() => requestAnimationFrame(frame), 400);
   });
 }
+
+/** Median of bare rAF deltas with nothing moving: the page's own frame rate right now. */
+export function idleFrame(n = 30): Promise<number> {
+  return new Promise((resolve) => {
+    const d: number[] = [];
+    let prev = 0;
+    const f = (now: number) => {
+      if (prev) d.push(now - prev);
+      prev = now;
+      if (d.length < n) requestAnimationFrame(f);
+      else resolve(d.sort((a, b) => a - b)[d.length >> 1]);
+    };
+    requestAnimationFrame(f);
+  });
+}

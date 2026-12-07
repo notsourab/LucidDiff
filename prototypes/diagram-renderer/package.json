@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "bench": "node bench-chrome.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^13.0.3",

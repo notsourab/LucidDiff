@@ -4,7 +4,7 @@
 // A = React Flow (DOM/SVG), B = Cytoscape.js (Canvas 2D), C = Sigma.js (WebGL).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { makeMap, makeNeighbourhood, mapGraph, neighbourhoodGraph, type VGraph } from './data';
-import { TESTS, runTest, type Stats, type TestCtx } from './bench';
+import { TESTS, idleFrame, runTest, type Stats, type TestCtx } from './bench';
 import type { RendererHandle, RendererProps } from './renderers/types';
 import ReactFlowRenderer from './renderers/ReactFlowRenderer';
 import CytoscapeRenderer from './renderers/CytoscapeRenderer';
@@ -75,20 +75,36 @@ export default function App() {
   const waitFrames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
 
   async function run(variants: string[], scenarios: ('map' | 'nb')[]) {
+    // The display's own frame time with nothing moving. If the page gets throttled mid-run
+    // (window covered, app in background), idle frames slow down too and the result is void.
+    setRunning('calibrating');
+    const base = await idleFrame(60);
+    baseline = base;
+    const collected: Result[] = [];
     for (const v of variants) {
       for (const sc of scenarios) {
         setVariant(v); setScenario(sc);
         await waitFrames(30); // remount + first paint
         for (const test of TESTS.filter((x) => x.scenario === sc)) {
           setRunning(`${v} · ${test.label}`);
+          const pre = await idleFrame(20);
           const s = await runTest(test, ctx());
-          setResults((r) => [...r, { ...s, variant: v, scale, test: test.id }]);
+          const post = await idleFrame(20);
+          const idle = Math.max(pre, post);
+          if (!s.invalid && idle > base * 1.4 + 1) { s.invalid = `page throttled (idle ${idle.toFixed(0)} ms vs ${base.toFixed(0)} ms)`; s.pass = false; }
+          const res = { ...s, variant: v, scale, test: test.id };
+          collected.push(res);
+          setResults((r) => [...r, res]);
         }
       }
     }
     setRunning(null);
     handle.current?.setGraph(graphRef.current);
+    (window as unknown as { __benchMarkdown: string }).__benchMarkdown = toMarkdown(collected);
   }
+
+  // ?autorun=1: run everything once on load (for unattended runs; read window.__benchMarkdown).
+  useEffect(() => { if (params.get('autorun')) setTimeout(() => run(KEYS, ['map', 'nb']), 1500); }, []);
 
   const V = VARIANTS[variant];
   return (
@@ -160,11 +176,12 @@ function Hud({ graph, variant, running }: { graph: VGraph; variant: string; runn
   );
 }
 
+let baseline = 0;
 function env() {
   const gl = document.createElement('canvas').getContext('webgl');
   const dbg = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = dbg ? gl!.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown';
-  return `${navigator.userAgent}\nCPU threads ${navigator.hardwareConcurrency}, DPR ${devicePixelRatio}, viewport ${innerWidth}×${innerHeight}, GPU ${gpu}`;
+  return `${navigator.userAgent}\nCPU threads ${navigator.hardwareConcurrency}, DPR ${devicePixelRatio}, viewport ${innerWidth}×${innerHeight}, idle frame ${baseline.toFixed(1)} ms, GPU ${gpu}`;
 }
 
 function toMarkdown(rs: Result[]) {
