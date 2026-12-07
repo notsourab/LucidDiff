@@ -58,7 +58,7 @@ Results so far, from an M3 Max: [DPR 1](RESULTS-2026-12-07-m3max.md) and [Retina
 
 ## archify comparison: a real PR drawn two ways
 
-`npm run dev`, then open `/compare.html` (`?variant=split|archify|reactflow`, or use the ← → bar).
+`npm run dev`, then open `/compare.html` (`?variant=split|flow|sequence|archify|reactflow`, or use the ← → bar).
 
 It shows PathwaysAI PR #28 ("wire MongoDB to MappingService"), traced by hand from merge `1bd18dbe` and its first parent `8e04d92`, drawn two ways:
 
@@ -66,3 +66,14 @@ It shows PathwaysAI PR #28 ("wire MongoDB to MappingService"), traced by hand fr
 - **React Flow:** the same JSON fed through this prototype's renderer, with change colours and a before→after slider.
 
 To rebuild after editing `archify-pr28/build.mjs`, run it, then run archify's `finalize` on each JSON and `compare` on the pair.
+
+## Our own diagram forms: flow and sequence (`src/explain/`)
+
+The same PR #28, told by our own SVG renderers instead of a graph library. `split` puts them next to archify; `flow` and `sequence` show one each.
+
+- **Flow** (`FlowDiagram.tsx`): ELK lays out the union of before and after once, so boxes never jump. Seven narrated steps remove the old edges, change the browser service, then add the routes, the server-only service, the repository and MongoDB, and the mock-extraction script. The last step sends a request dot along the new path. The camera follows the narration: each step frames what it talks about plus its on-screen neighbours, and the last step pulls back to the whole picture. Untick *Follow narration* to keep the full view.
+- **Sequence** (`SequenceDiagram.tsx`): "What happens when a Teammate clicks Process records?" The 7 before messages play, then the lanes morph in three beats (removed lanes fade out, the kept lanes slide, new lanes fade in), then the 11 after messages play.
+- Both are a pure function of (step, progress) from `timeline.ts`, so Play, the scrubber and ◀ ▶ show the same frames. Click any node or message for its evidence: file and line at the pinned commit.
+- The content (`pr28.ts`) is what the builder agent would write: one question per form, captions, and a source for every element. Traced by hand from merge `1bd18dbe` and its first parent `8e04d92`.
+
+Known gaps: the full flow view is small in a narrow pane (it is a 7-layer strip); long message labels can run past their arrow; there is no reduced-motion setting yet.

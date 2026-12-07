@@ -9,9 +9,14 @@ import { pr28Model } from './pr28';
 import ReactFlowRenderer from './renderers/ReactFlowRenderer';
 import type { RendererHandle } from './renderers/types';
 import { PrototypeSwitcher } from './PrototypeSwitcher';
+import { FlowDiagram } from './explain/FlowDiagram';
+import { SequenceDiagram } from './explain/SequenceDiagram';
+import { PR28 } from './explain/pr28';
 
 const VARIANTS = [
-  { key: 'split', name: 'Side by side' },
+  { key: 'split', name: 'archify vs ours, side by side' },
+  { key: 'flow', name: 'Ours: animated flow' },
+  { key: 'sequence', name: 'Ours: animated sequence' },
   { key: 'archify', name: 'archify compare' },
   { key: 'reactflow', name: 'React Flow, same data' },
 ];
@@ -50,14 +55,35 @@ function ArchifyPane() {
   return <iframe title="archify compare" src="/archify-pr28/compare.html" style={{ border: 0, width: '100%', height: '100%' }} />;
 }
 
+function OursPane({ initial = 'flow' }: { initial?: 'flow' | 'sequence' }) {
+  const [form, setForm] = useState<'flow' | 'sequence'>(initial);
+  const tab = (f: 'flow' | 'sequence', label: string) => (
+    <button onClick={() => setForm(f)} style={{ border: 0, borderBottom: form === f ? '2px solid #2563eb' : '2px solid transparent', background: 'none', padding: '8px 12px', fontWeight: form === f ? 700 : 400, cursor: 'pointer' }}>{label}</button>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 12px', borderBottom: '1px solid #e5e7eb' }}>
+        <b style={{ marginRight: 12 }}>{PR28.title}</b>
+        {tab('flow', 'Flow')}{tab('sequence', 'Sequence')}
+      </div>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        {form === 'flow' ? <FlowDiagram block={PR28.flow} /> : <SequenceDiagram block={PR28.sequence} />}
+      </div>
+    </div>
+  );
+}
+
 function Compare() {
   const initial = new URLSearchParams(location.search).get('variant');
   const [variant, setVariant] = useState(VARIANTS.some((v) => v.key === initial) ? initial! : 'split');
   useEffect(() => { history.replaceState(null, '', `?variant=${variant}`); }, [variant]);
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
-      {variant !== 'reactflow' && <div style={{ flex: 1, borderRight: '1px solid #ddd' }}><ArchifyPane /></div>}
-      {variant !== 'archify' && <div style={{ flex: 1 }}><ReactFlowPane /></div>}
+      {(variant === 'split' || variant === 'archify') && <div style={{ flex: 1, minWidth: 0, borderRight: '1px solid #ddd' }}><ArchifyPane /></div>}
+      {variant === 'split' && <div style={{ flex: 1, minWidth: 0 }}><OursPane /></div>}
+      {variant === 'flow' && <div style={{ flex: 1, minWidth: 0 }}><OursPane key="f" initial="flow" /></div>}
+      {variant === 'sequence' && <div style={{ flex: 1, minWidth: 0 }}><OursPane key="s" initial="sequence" /></div>}
+      {variant === 'reactflow' && <div style={{ flex: 1, minWidth: 0 }}><ReactFlowPane /></div>}
       <PrototypeSwitcher variants={VARIANTS} current={variant} onChange={setVariant} />
     </div>
   );
