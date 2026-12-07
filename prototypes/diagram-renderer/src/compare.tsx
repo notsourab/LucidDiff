@@ -21,9 +21,14 @@ function ReactFlowPane() {
   const [t, setT] = useState(1);
   const handle = useRef<RendererHandle>(null);
   useEffect(() => { handle.current?.setGraph(neighbourhoodGraph(model, t)); }, [t]);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Re-fit whenever the pane changes size (first layout, split ↔ full width, window resize).
     const b = model.bounds;
-    requestAnimationFrame(() => handle.current?.setCamera({ cx: b.x + b.w / 2, cy: b.y + b.h / 2, z: 1 }));
+    const fit = () => handle.current?.setCamera({ cx: b.x + b.w / 2, cy: b.y + b.h / 2, z: 1 });
+    const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+    ro.observe(box.current!);
+    return () => ro.disconnect();
   }, []);
   return (
     <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -34,7 +39,7 @@ function ReactFlowPane() {
           <span key={m}><span style={{ display: 'inline-block', width: 10, height: 10, background: MARK_COLOR[m], borderRadius: 2, marginRight: 4 }} />{m}</span>
         ))}
       </div>
-      <div style={{ position: 'relative', flex: 1 }}>
+      <div ref={box} style={{ position: 'relative', flex: 1 }}>
         <ReactFlowRenderer ref={handle} initial={neighbourhoodGraph(model, t)} onNodeClick={() => {}} />
       </div>
     </div>
