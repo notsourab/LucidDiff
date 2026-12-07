@@ -1,0 +1,53 @@
+# PROTOTYPE: diagram renderer benchmark (issue #3)
+
+**Throwaway.** This code answers one question and then gets deleted from main:
+
+> Which renderer holds 60 fps for the Codebase map at the largest PathwaysAI scale, and for a 20–60 element changed-neighbourhood diagram with change marks and a before→after transition?
+
+## Run it
+
+```bash
+cd prototypes/diagram-renderer && npm install && npm run dev
+```
+
+Or build one self-contained file to send to a teammate (`npm run build`, then open `dist/index.html`).
+
+## What it does
+
+One page, three candidates, switched with `?variant=` or the ← → bar at the bottom (arrow keys also work):
+
+| Key | Renderer | Technology |
+|---|---|---|
+| A | React Flow 13 (`@xyflow/react`) | DOM nodes + SVG edges, React state, `onlyRenderVisibleElements` on |
+| B | Cytoscape.js 3.35 | Canvas 2D, own render loop |
+| C | Sigma.js 4 + graphology | WebGL |
+
+All three sit behind the same `RendererHandle` (`setGraph`, `setCamera`) in `src/renderers/types.ts`, the seam the spec asks for.
+
+**Data** (`src/data.ts`)
+- Codebase map: generated from PathwaysAI's real shape. On 2026-12-07 PathwaysAI had 563 source files in 114 directories across 9 areas. Scale 1× is 600 components and about 1,500 relations: one component per file, the finest a map will get. 2× and 5× are headroom. Directories collapse to one node and expand on click.
+- Neighbourhood: 24 components and 30 relations (54 elements), with added, removed and changed marks and moved positions.
+
+**Benchmark** (`src/bench.ts`): each test runs for 5 s and moves the renderer every animation frame through the shared handle:
+
+| Test | What moves |
+|---|---|
+| map-pan | everything expanded, 3× zoom, figure-8 pan |
+| map-zoom | everything expanded, 0.8× → 16× → 0.8× |
+| map-expand | an area's directories expand or collapse every 250 ms |
+| nb-pan, nb-zoom | the neighbourhood diagram |
+| nb-transition | before→after tween, 1.2 s each way, looping |
+
+It records `requestAnimationFrame` deltas and reports fps, p50, p95, p99, max and the share of frames over 20 ms. **Pass = p95 ≤ 17.5 ms.** A run with any frame of 400 ms or more is marked *invalid*: that's the browser throttling an off-screen page, not the renderer. "Copy as Markdown" puts the table, plus browser, GPU and screen details, on the clipboard for issue #3.
+
+## How to measure
+
+1. Use a typical team laptop, on battery if that's how people work. Use a full-size Chrome window, with the tab in front and visible.
+2. Click **Run all renderers** and don't touch anything for about 2 minutes. Repeat at 2× and 5×.
+3. Paste the Markdown into issue #3.
+
+## Known gaps, out of the box
+
+- **Sigma**: nodes are discs, not boxes. There are no directory frames and no arrowheads, and faded-out nodes still show their labels. Each fix needs a custom WebGL program.
+- **Frame timing** covers main-thread work only. GPU time in Chrome's GPU process may not all show.
+- **Layout** is precomputed. Layout cost is not measured here.

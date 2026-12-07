@@ -1,0 +1,27 @@
+{
+  "name": "prototype-diagram-renderer",
+  "private": true,
+  "description": "PROTOTYPE (throwaway, issue #3): which diagram renderer holds 60 fps on the largest PathwaysAI map?",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.0.3",
+    "cytoscape": "^3.35.0",
+    "graphology": "^0.26.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sigma": "^4.0.6"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.21.9",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
