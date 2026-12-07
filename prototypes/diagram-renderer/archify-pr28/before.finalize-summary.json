@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.json",
+    "sha256": "13451a8a5709ab667aae23d2541ac676f54562933b8fe55171264a367a5fe769",
+    "bytes": 3405
+  },
+  "artifact": {
+    "path": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.html",
+    "sha256": "7aa4d6e7d432253bf17f4f1d567bc8c93874958bde6e57976fa918a304e439b6",
+    "bytes": 836147
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.finalize.json",
+    "summaryReceipt": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.finalize-summary.json",
+    "browserCheckReceipt": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-07T20:06:28.406Z",
+    "source": "network",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1816,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

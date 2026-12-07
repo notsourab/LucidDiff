@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "compare",
+  "type": "architecture",
+  "comparatorVersion": 1,
+  "canonicalVersion": 1,
+  "completeness": "complete",
+  "proofLevel": "revision-pinned",
+  "base": {
+    "title": "PR #28 before: fixtures-backed mapping service",
+    "rawSha256": "13451a8a5709ab667aae23d2541ac676f54562933b8fe55171264a367a5fe769",
+    "semanticSha256": "7139d9f049a499d9313428cb4828232c65c08f77dda0a62bd8074442482bccc1",
+    "bytes": 3405,
+    "revision": "8e04d9267d9af93630329d4aaf376c8cde070c98"
+  },
+  "head": {
+    "title": "PR #28 after: Mongo-backed mapping behind API routes",
+    "rawSha256": "860c28d35e4c630912f660167f7479a4dc50a035d4ef24c1fc4d9c5a07d8c9d7",
+    "semanticSha256": "3199de4ba9780132f75129c80c4f0b3248c91ee1529f7314de521c2bcf80acb5",
+    "bytes": 8611,
+    "revision": "1bd18dbe9a5c6bb397cff40f9b98820aa3de149f"
+  },
+  "summary": {
+    "components": {
+      "added": 8,
+      "changed": 1,
+      "evidenceChanged": 1,
+      "removed": 0,
+      "moved": 0
+    },
+    "connections": {
+      "added": 12,
+      "changed": 0,
+      "removed": 2,
+      "rerouted": 0
+    },
+    "boundaries": {
+      "added": 1,
+      "changed": 0,
+      "removed": 0,
+      "geometryChanged": 0
+    },
+    "presentationChanged": true,
+    "provenanceChanged": true
+  },
+  "changes": {
+    "components": [
+      {
+        "id": "adapters",
+        "baseLabel": "Abstraction adapters",
+        "headLabel": "Abstraction adapters",
+        "status": "evidence-changed",
+        "classifications": [
+          "evidence"
+        ],
+        "changedFields": [
+          "/sources"
+        ]
+      },
+      {
+        "id": "confirm",
+        "headLabel": "POST confirm",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "mapping-service",
+        "baseLabel": "Mapping service",
+        "headLabel": "Mapping service",
+        "status": "changed",
+        "classifications": [
+          "evidence",
+          "semantic"
+        ],
+        "changedFields": [
+          "/sources",
+          "/sublabel",
+          "/tag"
+        ]
+      },
+      {
+        "id": "mock-extraction",
+        "headLabel": "Mock extraction",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "mongo-client",
+        "headLabel": "Mongo client",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "mongo-service",
+        "headLabel": "MongoMappingService",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "mongodb",
+        "headLabel": "MongoDB",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "process",
+        "headLabel": "POST process",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "propose",
+        "headLabel": "POST propose",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "repo",
+        "headLabel": "Abstraction repo",
+        "status": "added",
+        "classifications": [
+          "semantic"
+        ],
+        "changedFields": []
+      }
+    ],
+    "connections": [
+      {
+        "id": "client-db",
+        "head": {
+          "from": "mongo-client",
+          "to": "mongodb",
+          "label": "driver"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "confirm-svc",
+        "head": {
+          "from": "confirm",
+          "to": "mongo-service",
+          "label": ""
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "ms-adapters",
+        "base": {
+          "from": "mapping-service",
+          "to": "adapters",
+          "label": "fixtures"
+        },
+        "status": "removed",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "ms-build",
+        "base": {
+          "from": "mapping-service",
+          "to": "build-records",
+          "label": "build records"
+        },
+        "status": "removed",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "ms-confirm",
+        "head": {
+          "from": "mapping-service",
+          "to": "confirm",
+          "label": "fetch"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "ms-process",
+        "head": {
+          "from": "mapping-service",
+          "to": "process",
+          "label": "fetch"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "ms-propose",
+        "head": {
+          "from": "mapping-service",
+          "to": "propose",
+          "label": "fetch"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "process-svc",
+        "head": {
+          "from": "process",
+          "to": "mongo-service",
+          "label": ""
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "propose-svc",
+        "head": {
+          "from": "propose",
+          "to": "mongo-service",
+          "label": ""
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "repo-client",
+        "head": {
+          "from": "repo",
+          "to": "mongo-client",
+          "label": "getDb"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "seed-adapters",
+        "head": {
+          "from": "mock-extraction",
+          "to": "adapters",
+          "label": "fixtures"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "seed-repo",
+        "head": {
+          "from": "mock-extraction",
+          "to": "repo",
+          "label": "seed records"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "svc-adapters",
+        "head": {
+          "from": "mongo-service",
+          "to": "adapters",
+          "label": "column mappings"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      },
+      {
+        "id": "svc-repo",
+        "head": {
+          "from": "mongo-service",
+          "to": "repo",
+          "label": "persist"
+        },
+        "status": "added",
+        "classifications": [
+          "topology"
+        ],
+        "changedFields": []
+      }
+    ],
+    "boundaries": [
+      {
+        "key": "region:Server only",
+        "kind": "region",
+        "label": "Server only",
+        "status": "added",
+        "classifications": [
+          "scope"
+        ],
+        "changedFields": []
+      }
+    ]
+  },
+  "provenance": {
+    "changedFields": [
+      "/revision"
+    ],
+    "base": {
+      "revision": "8e04d9267d9af93630329d4aaf376c8cde070c98",
+      "provider": "github"
+    },
+    "head": {
+      "revision": "1bd18dbe9a5c6bb397cff40f9b98820aa3de149f",
+      "provider": "github"
+    }
+  },
+  "identity": {
+    "components": "components[].id",
+    "connections": "connections[].id (required)",
+    "boundaries": "boundaries[].kind + boundaries[].label (derived)"
+  },
+  "view": {
+    "visualPreset": "classic"
+  },
+  "limitations": [
+    "Authored Architecture IR only; no runtime impact, causality, risk, or mergeability is inferred.",
+    "Boundary identity is conservatively derived from kind + label."
+  ],
+  "artifact": {
+    "sha256": "e4eb5f07fa4bc2e69d3d5f9e5acc72b1fbff59887421c43d3feba5df98ccf54f",
+    "bytes": 2386654
+  },
+  "validation": {
+    "checksPassed": 28,
+    "checkCount": 28,
+    "baseComposition": "pass",
+    "headComposition": "pass"
+  }
+}

@@ -27,6 +27,7 @@ export interface VEdge {
   target: string;
   color: string;
   opacity: number;
+  label?: string;
 }
 export interface VFrame {
   id: string;
@@ -198,8 +199,8 @@ export function mapGraph(m: MapModel, expanded: Set<string>): VGraph {
 
 // ---------- Changed-neighbourhood diagram (R5: 20–60 elements) ----------
 
-interface NNode { id: string; label: string; mark: Mark; before?: { x: number; y: number }; after?: { x: number; y: number } }
-interface NEdge { id: string; source: string; target: string; mark: 'same' | 'added' | 'removed' }
+export interface NNode { id: string; label: string; mark: Mark; before?: { x: number; y: number }; after?: { x: number; y: number }; w?: number; h?: number }
+export interface NEdge { id: string; source: string; target: string; mark: 'same' | 'added' | 'removed'; label?: string }
 export interface NbModel { nodes: NNode[]; edges: NEdge[]; bounds: Bounds }
 
 /** 24 components + 30 relations = 54 elements, with every kind of change mark. */
@@ -237,13 +238,13 @@ export function neighbourhoodGraph(m: NbModel, t: number): VGraph {
     const a = n.before ?? n.after!, b = n.after ?? n.before!;
     const opacity = n.mark === 'added' ? e : n.mark === 'removed' ? 1 - e : 1;
     return {
-      id: n.id, label: n.label, w: 160, h: 40,
+      id: n.id, label: n.label, w: n.w ?? 160, h: n.h ?? 40,
       x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e,
       color: MARK_COLOR[n.mark], opacity: Math.max(0.02, opacity),
     };
   });
   const edges: VEdge[] = m.edges.map((d) => ({
-    id: d.id, source: d.source, target: d.target, color: MARK_COLOR[d.mark],
+    id: d.id, source: d.source, target: d.target, color: MARK_COLOR[d.mark], label: d.label,
     opacity: Math.max(0.02, d.mark === 'added' ? e : d.mark === 'removed' ? 1 - e : 0.8),
   }));
   return { nodes, edges, frames: [], bounds: m.bounds };

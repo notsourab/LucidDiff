@@ -55,3 +55,14 @@ Results so far, from an M3 Max: [DPR 1](RESULTS-2026-12-07-m3max.md) and [Retina
 - **Sigma**: nodes are discs, not boxes. There are no directory frames and no arrowheads, and faded-out nodes still show their labels. Each fix needs a custom WebGL program.
 - **Frame timing** covers main-thread work only. GPU time in Chrome's GPU process may not all show.
 - **Layout** is precomputed. Layout cost is not measured here.
+
+## archify comparison: a real PR drawn two ways
+
+`npm run dev`, then open `/compare.html` (`?variant=split|archify|reactflow`, or use the ← → bar).
+
+It shows PathwaysAI PR #28 ("wire MongoDB to MappingService"), traced by hand from merge `1bd18dbe` and its first parent `8e04d92`, drawn two ways:
+
+- **archify:** `archify-pr28/compare.html`, made by `archify compare architecture` from `before.json` and `after.json`. Both diagrams passed archify's validate, deliver, check and browser-check gates. Every node cites file and line at the pinned commit.
+- **React Flow:** the same JSON fed through this prototype's renderer, with change colours and a before→after slider.
+
+To rebuild after editing `archify-pr28/build.mjs`, run it, then run archify's `finalize` on each JSON and `compare` on the pair.

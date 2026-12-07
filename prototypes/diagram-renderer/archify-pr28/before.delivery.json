@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6ed953eb-2166-4957-b6b4-1676b7ecfd5d",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.json",
+  "output": "/Users/sourab-art/Tools/agentWatch/.claude/worktrees/epic-gagarin-810c04/prototypes/diagram-renderer/archify-pr28/before.html",
+  "specification": {
+    "sha256": "13451a8a5709ab667aae23d2541ac676f54562933b8fe55171264a367a5fe769",
+    "bytes": 3405
+  },
+  "artifact": {
+    "sha256": "7aa4d6e7d432253bf17f4f1d567bc8c93874958bde6e57976fa918a304e439b6",
+    "bytes": 836147
+  }
+}

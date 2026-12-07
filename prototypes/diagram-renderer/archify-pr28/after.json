@@ -1,0 +1,427 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PR #28 after: Mongo-backed mapping behind API routes",
+    "output": "prototypes/diagram-renderer/archify-pr28/after.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Actual-Reality/PathwaysAI",
+      "provider": "github",
+      "revision": "1bd18dbe9a5c6bb397cff40f9b98820aa3de149f"
+    }
+  },
+  "components": [
+    {
+      "id": "mapping-view",
+      "type": "frontend",
+      "label": "Mapping view",
+      "sublabel": "mapping-view.tsx",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/components/abstraction/mapping/mapping-view.tsx",
+          "line": 7,
+          "label": "imports mappingService"
+        }
+      ]
+    },
+    {
+      "id": "records-queue",
+      "type": "frontend",
+      "label": "Records queue",
+      "sublabel": "records-queue-view.tsx",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/components/abstraction/queue/records-queue-view.tsx",
+          "line": 7,
+          "label": "imports mappingService"
+        }
+      ]
+    },
+    {
+      "id": "mapping-service",
+      "type": "frontend",
+      "label": "Mapping service",
+      "sublabel": "HttpMappingService",
+      "pos": [
+        250,
+        130
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/services/mapping-service.ts",
+          "line": 49,
+          "label": "HttpMappingService"
+        }
+      ],
+      "tag": "no Mongo driver"
+    },
+    {
+      "id": "propose",
+      "type": "backend",
+      "label": "POST propose",
+      "sublabel": "api/abstraction/propose",
+      "pos": [
+        470,
+        30
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/app/api/abstraction/propose/route.ts",
+          "line": 11,
+          "label": "POST handler"
+        }
+      ],
+      "tag": "zod input"
+    },
+    {
+      "id": "confirm",
+      "type": "backend",
+      "label": "POST confirm",
+      "sublabel": "api/abstraction/confirm",
+      "pos": [
+        470,
+        130
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/app/api/abstraction/confirm/route.ts",
+          "line": 11,
+          "label": "POST handler"
+        }
+      ],
+      "tag": "zod input"
+    },
+    {
+      "id": "process",
+      "type": "backend",
+      "label": "POST process",
+      "sublabel": "api/abstraction/process",
+      "pos": [
+        470,
+        230
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/app/api/abstraction/process/route.ts",
+          "line": 22,
+          "label": "POST handler"
+        }
+      ],
+      "tag": "zod input"
+    },
+    {
+      "id": "mongo-service",
+      "type": "backend",
+      "label": "MongoMappingService",
+      "sublabel": "server-only",
+      "pos": [
+        700,
+        130
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/services/mongo-mapping-service.ts",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "id": "adapters",
+      "type": "backend",
+      "label": "Abstraction adapters",
+      "sublabel": "reads JSON fixtures",
+      "pos": [
+        700,
+        290
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/data/adapters/abstraction.ts"
+        },
+        {
+          "path": "apps/client/src/services/mongo-mapping-service.ts",
+          "line": 110,
+          "label": "getColumnMappings"
+        }
+      ]
+    },
+    {
+      "id": "build-records",
+      "type": "backend",
+      "label": "Build processed records",
+      "sublabel": "build-processed-records.ts",
+      "pos": [
+        250,
+        330
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/services/build-processed-records.ts",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "id": "repo",
+      "type": "backend",
+      "label": "Abstraction repo",
+      "sublabel": "MongoAbstractionRepository",
+      "pos": [
+        930,
+        130
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/data/repositories/abstraction-repo.ts",
+          "line": 265
+        }
+      ]
+    },
+    {
+      "id": "mongo-client",
+      "type": "backend",
+      "label": "Mongo client",
+      "sublabel": "lib/mongo.ts getDb",
+      "pos": [
+        930,
+        270
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/lib/mongo.ts",
+          "line": 53,
+          "label": "getDb"
+        }
+      ]
+    },
+    {
+      "id": "mongodb",
+      "type": "database",
+      "label": "MongoDB",
+      "sublabel": "MONGODB_URI",
+      "pos": [
+        940,
+        420
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/lib/mongo.ts",
+          "line": 30,
+          "label": "reads MONGODB_URI"
+        }
+      ]
+    },
+    {
+      "id": "mock-extraction",
+      "type": "backend",
+      "label": "Mock extraction",
+      "sublabel": "run-mock-extraction.ts",
+      "pos": [
+        700,
+        450
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/scripts/run-mock-extraction.ts",
+          "line": 160,
+          "label": "runMockExtraction"
+        }
+      ],
+      "tag": "script"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Browser bundle",
+      "wraps": [
+        "mapping-view",
+        "records-queue",
+        "mapping-service"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Server only",
+      "wraps": [
+        "propose",
+        "confirm",
+        "process",
+        "mongo-service",
+        "adapters",
+        "repo",
+        "mongo-client"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "mv-ms",
+      "from": "mapping-view",
+      "to": "mapping-service",
+      "label": "calls"
+    },
+    {
+      "id": "rq-ms",
+      "from": "records-queue",
+      "to": "mapping-service",
+      "label": "calls"
+    },
+    {
+      "id": "ms-propose",
+      "from": "mapping-service",
+      "to": "propose",
+      "label": "fetch"
+    },
+    {
+      "id": "ms-confirm",
+      "from": "mapping-service",
+      "to": "confirm",
+      "label": "fetch"
+    },
+    {
+      "id": "ms-process",
+      "from": "mapping-service",
+      "to": "process",
+      "label": "fetch"
+    },
+    {
+      "id": "propose-svc",
+      "from": "propose",
+      "to": "mongo-service"
+    },
+    {
+      "id": "confirm-svc",
+      "from": "confirm",
+      "to": "mongo-service"
+    },
+    {
+      "id": "process-svc",
+      "from": "process",
+      "to": "mongo-service"
+    },
+    {
+      "id": "svc-adapters",
+      "from": "mongo-service",
+      "to": "adapters",
+      "label": "column mappings"
+    },
+    {
+      "id": "svc-repo",
+      "from": "mongo-service",
+      "to": "repo",
+      "label": "persist"
+    },
+    {
+      "id": "repo-client",
+      "from": "repo",
+      "to": "mongo-client",
+      "label": "getDb"
+    },
+    {
+      "id": "client-db",
+      "from": "mongo-client",
+      "to": "mongodb",
+      "label": "driver"
+    },
+    {
+      "id": "seed-repo",
+      "from": "mock-extraction",
+      "to": "repo",
+      "label": "seed records",
+      "variant": "dashed"
+    },
+    {
+      "id": "seed-adapters",
+      "from": "mock-extraction",
+      "to": "adapters",
+      "label": "fixtures"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "What changed",
+      "items": [
+        "UI now calls three API routes via fetch",
+        "Sessions and confirmations persist in MongoDB",
+        "build-processed-records is no longer called"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Why the split",
+      "items": [
+        "Mongo driver is Node-only, kept out of the browser bundle"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Seeded data",
+      "items": [
+        "process reads records the mock-extraction script seeds under demo-session-mock"
+      ]
+    }
+  ]
+}

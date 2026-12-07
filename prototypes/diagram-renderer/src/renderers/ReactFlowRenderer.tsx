@@ -21,7 +21,7 @@ function toRF(g: VGraph): { nodes: Node[]; edges: Edge[] } {
     })),
   ];
   const edges: Edge[] = g.edges.map((e) => ({
-    id: e.id, source: e.source, target: e.target, type: 'straight',
+    id: e.id, source: e.source, target: e.target, type: 'straight', label: e.label, labelStyle: { fontSize: 10, opacity: e.opacity }, labelBgStyle: { fill: '#fff', fillOpacity: 0.9 * e.opacity },
     style: { stroke: e.color, opacity: e.opacity }, markerEnd: { type: MarkerType.ArrowClosed, color: e.color },
   }));
   return { nodes, edges };

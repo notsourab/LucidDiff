@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PR #28 before: fixtures-backed mapping service",
+    "output": "prototypes/diagram-renderer/archify-pr28/before.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Actual-Reality/PathwaysAI",
+      "provider": "github",
+      "revision": "8e04d9267d9af93630329d4aaf376c8cde070c98"
+    }
+  },
+  "components": [
+    {
+      "id": "mapping-view",
+      "type": "frontend",
+      "label": "Mapping view",
+      "sublabel": "mapping-view.tsx",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/components/abstraction/mapping/mapping-view.tsx",
+          "line": 7,
+          "label": "imports mappingService"
+        }
+      ]
+    },
+    {
+      "id": "records-queue",
+      "type": "frontend",
+      "label": "Records queue",
+      "sublabel": "records-queue-view.tsx",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/components/abstraction/queue/records-queue-view.tsx",
+          "line": 7,
+          "label": "imports mappingService"
+        }
+      ]
+    },
+    {
+      "id": "mapping-service",
+      "type": "frontend",
+      "label": "Mapping service",
+      "sublabel": "FixtureMappingService",
+      "pos": [
+        250,
+        130
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/services/mapping-service.ts",
+          "line": 381,
+          "label": "FixtureMappingService"
+        }
+      ]
+    },
+    {
+      "id": "adapters",
+      "type": "backend",
+      "label": "Abstraction adapters",
+      "sublabel": "reads JSON fixtures",
+      "pos": [
+        700,
+        290
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/data/adapters/abstraction.ts"
+        }
+      ]
+    },
+    {
+      "id": "build-records",
+      "type": "backend",
+      "label": "Build processed records",
+      "sublabel": "build-processed-records.ts",
+      "pos": [
+        250,
+        330
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "apps/client/src/services/build-processed-records.ts",
+          "line": 35
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Browser bundle",
+      "wraps": [
+        "mapping-view",
+        "records-queue",
+        "mapping-service"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "mv-ms",
+      "from": "mapping-view",
+      "to": "mapping-service",
+      "label": "calls"
+    },
+    {
+      "id": "rq-ms",
+      "from": "records-queue",
+      "to": "mapping-service",
+      "label": "calls"
+    },
+    {
+      "id": "ms-adapters",
+      "from": "mapping-service",
+      "to": "adapters",
+      "label": "fixtures"
+    },
+    {
+      "id": "ms-build",
+      "from": "mapping-service",
+      "to": "build-records",
+      "label": "build records"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "slate",
+      "title": "Before",
+      "items": [
+        "UI calls an in-browser FixtureMappingService",
+        "Sessions and confirmations live in memory only"
+      ]
+    }
+  ]
+}
