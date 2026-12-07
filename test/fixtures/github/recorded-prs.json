@@ -1,0 +1,123 @@
+{
+  "$comment": "Synthetic PRs in the shape the GitHub adapter returns. acme/pathways merges into qa, like PathwaysAI.",
+  "repositories": [
+    {
+      "id": "acme/pathways",
+      "url": "https://github.com/acme/pathways",
+      "defaultBranch": "main",
+      "pullRequests": [
+        {
+          "number": 104,
+          "title": "Raise graph database instance size",
+          "url": "https://github.com/acme/pathways/pull/104",
+          "author": "agent-sam",
+          "state": "open",
+          "isDraft": false,
+          "baseBranch": "qa",
+          "headSha": "4b1d2c3e4f5061728394a5b6c7d8e9f001122334",
+          "createdAt": "2026-12-06T09:00:00Z",
+          "updatedAt": "2026-12-07T10:30:00Z",
+          "mergedAt": null
+        },
+        {
+          "number": 103,
+          "title": "Promote qa to main",
+          "url": "https://github.com/acme/pathways/pull/103",
+          "author": "teammate-lee",
+          "state": "open",
+          "isDraft": false,
+          "baseBranch": "main",
+          "headSha": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807",
+          "createdAt": "2026-12-05T16:00:00Z",
+          "updatedAt": "2026-12-07T08:00:00Z",
+          "mergedAt": null
+        },
+        {
+          "number": 102,
+          "title": "WIP: migrate learner graph schema",
+          "url": "https://github.com/acme/pathways/pull/102",
+          "author": "agent-sam",
+          "state": "open",
+          "isDraft": true,
+          "baseBranch": "qa",
+          "headSha": "1111111111111111111111111111111111111111",
+          "createdAt": "2026-12-05T12:00:00Z",
+          "updatedAt": "2026-12-07T11:00:00Z",
+          "mergedAt": null
+        },
+        {
+          "number": 101,
+          "title": "Add cohort filter to learner search",
+          "url": "https://github.com/acme/pathways/pull/101",
+          "author": "agent-alex",
+          "state": "open",
+          "isDraft": false,
+          "baseBranch": "qa",
+          "headSha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+          "createdAt": "2026-12-04T14:00:00Z",
+          "updatedAt": "2026-12-06T18:45:00Z",
+          "mergedAt": null
+        },
+        {
+          "number": 99,
+          "title": "Try a different search index",
+          "url": "https://github.com/acme/pathways/pull/99",
+          "author": "agent-alex",
+          "state": "closed",
+          "isDraft": false,
+          "baseBranch": "qa",
+          "headSha": "2222222222222222222222222222222222222222",
+          "createdAt": "2026-12-02T10:00:00Z",
+          "updatedAt": "2026-12-03T10:00:00Z",
+          "mergedAt": null
+        },
+        {
+          "number": 95,
+          "title": "Add Terraform module for the ingest queue",
+          "url": "https://github.com/acme/pathways/pull/95",
+          "author": "agent-sam",
+          "state": "merged",
+          "isDraft": false,
+          "baseBranch": "qa",
+          "headSha": "4444444444444444444444444444444444444444",
+          "createdAt": "2026-11-28T09:00:00Z",
+          "updatedAt": "2026-12-04T09:00:00Z",
+          "mergedAt": "2026-12-01T12:00:00Z"
+        },
+        {
+          "number": 97,
+          "title": "Cache course catalogue responses",
+          "url": "https://github.com/acme/pathways/pull/97",
+          "author": "agent-alex",
+          "state": "merged",
+          "isDraft": false,
+          "baseBranch": "qa",
+          "headSha": "3333333333333333333333333333333333333333",
+          "createdAt": "2026-11-25T09:00:00Z",
+          "updatedAt": "2026-12-03T15:00:00Z",
+          "mergedAt": "2026-12-03T15:00:00Z"
+        }
+      ]
+    },
+    {
+      "id": "acme/infra",
+      "url": "https://github.com/acme/infra",
+      "defaultBranch": "main",
+      "pullRequests": [
+        {
+          "number": 12,
+          "title": "Add NAT gateway for private subnets",
+          "url": "https://github.com/acme/infra/pull/12",
+          "author": "agent-kim",
+          "state": "open",
+          "isDraft": false,
+          "baseBranch": "main",
+          "headSha": "5555555555555555555555555555555555555555",
+          "createdAt": "2026-12-06T08:00:00Z",
+          "updatedAt": "2026-12-06T08:00:00Z",
+          "mergedAt": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$comment": "Output of gh 2.103 recorded on 2026-12-07 against notsourab/agentWatch. Author name and node id removed.",
+  "recordings": [
+    {
+      "args": [
+        "repo",
+        "view",
+        "notsourab/agentWatch",
+        "--json",
+        "nameWithOwner,url,defaultBranchRef"
+      ],
+      "exitCode": 0,
+      "stdout": "{\"defaultBranchRef\":{\"name\":\"main\"},\"nameWithOwner\":\"notsourab/agentWatch\",\"url\":\"https://github.com/notsourab/agentWatch\"}\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--repo",
+        "notsourab/agentWatch",
+        "--state",
+        "merged",
+        "--base",
+        "main",
+        "--limit",
+        "50",
+        "--json",
+        "number,title,url,author,state,isDraft,baseRefName,headRefOid,createdAt,updatedAt,mergedAt"
+      ],
+      "exitCode": 0,
+      "stdout": "[{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"createdAt\":\"2026-12-07T16:40:18Z\",\"headRefOid\":\"9651db5155e4fbb169753869afbc96d9f95ac400\",\"isDraft\":false,\"mergedAt\":\"2026-12-07T19:12:24Z\",\"number\":18,\"state\":\"MERGED\",\"title\":\"Add glossary, ADRs and pedagogy research behind the agentWatch spec\",\"updatedAt\":\"2026-12-07T19:12:24Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/18\"}]\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "pr",
+        "list",
+        "--repo",
+        "notsourab/agentWatch",
+        "--state",
+        "open",
+        "--base",
+        "main",
+        "--limit",
+        "100",
+        "--json",
+        "number,title,url,author,state,isDraft,baseRefName,headRefOid,createdAt,updatedAt,mergedAt"
+      ],
+      "exitCode": 0,
+      "stdout": "[]\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "repo",
+        "view",
+        "acme-nonexistent-zz/nope",
+        "--json",
+        "nameWithOwner,url,defaultBranchRef"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "GraphQL: Could not resolve to a Repository with the name 'acme-nonexistent-zz/nope'. (repository)\n"
+    }
+  ]
+}

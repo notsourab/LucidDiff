@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { api, ApiFailure, type PullRequest, type PullRequestState, type WatchedRepos } from "./api.ts";
+
+type Load<T> = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "loaded"; value: T };
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export function App() {
+  const [repos, setRepos] = useState<Load<WatchedRepos>>({ kind: "loading" });
+  const [showSettings, setShowSettings] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      setRepos({ kind: "loaded", value: await api.watchedRepos() });
+    } catch (error) {
+      setRepos({ kind: "failed", message: message(error) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  if (repos.kind === "loading") return <Shell>Loading…</Shell>;
+  if (repos.kind === "failed") return <Shell><p role="alert" className="error">{repos.message}</p></Shell>;
+
+  const { current, watchedRepos } = repos.value;
+  const settingsOpen = showSettings || current === null;
+
+  return (
+    <Shell
+      header={
+        <>
+          {watchedRepos.length > 0 && (
+            <label className="repo-switcher">
+              <span className="visually-hidden">Watched repo</span>
+              <select
+                value={current ?? ""}
+                onChange={async (event) => {
+                  await api.select(event.target.value);
+                  await reload();
+                }}
+              >
+                {watchedRepos.map((r) => (
+                  <option key={r.repo} value={r.repo}>
+                    {r.repo}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {current !== null && (
+            <button type="button" className="quiet" aria-pressed={showSettings} onClick={() => setShowSettings((s) => !s)}>
+              Settings
+            </button>
+          )}
+        </>
+      }
+    >
+      {settingsOpen ? (
+        <Settings repos={repos.value} onChange={reload} onDone={current === null ? undefined : () => setShowSettings(false)} />
+      ) : (
+        <PullRequests key={current} repo={current} baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""} />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ header, children }: { header?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <header className="top">
+        <h1>agentWatch</h1>
+        <div className="top-actions">{header}</div>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}
+
+const TABS: { state: PullRequestState; label: string }[] = [
+  { state: "open", label: "Waiting for review" },
+  { state: "merged", label: "Merged" },
+];
+
+function PullRequests({ repo, baseBranch }: { repo: string; baseBranch: string }) {
+  const [state, setState] = useState<PullRequestState>("open");
+  const [list, setList] = useState<Load<PullRequest[]>>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    setList({ kind: "loading" });
+    api.pullRequests(repo, state).then(
+      (result) => !cancelled && setList({ kind: "loaded", value: result.pullRequests }),
+      (error: unknown) => !cancelled && setList({ kind: "failed", message: message(error) }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [repo, state]);
+
+  return (
+    <section aria-labelledby="pr-heading">
+      <div className="list-heading">
+        <h2 id="pr-heading">
+          PRs into <code>{baseBranch}</code>
+        </h2>
+        <div role="tablist" aria-label="Which PRs">
+          {TABS.map((tab) => (
+            <button
+              key={tab.state}
+              type="button"
+              role="tab"
+              aria-selected={state === tab.state}
+              onClick={() => setState(tab.state)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {list.kind === "loading" && <p className="muted">Loading PRs…</p>}
+      {list.kind === "failed" && <p role="alert" className="error">{list.message}</p>}
+      {list.kind === "loaded" && list.value.length === 0 && (
+        <p className="muted">{state === "open" ? "No PRs are waiting for review." : "No merged PRs yet."}</p>
+      )}
+      {list.kind === "loaded" && list.value.length > 0 && (
+        <ul className="prs">
+          {list.value.map((pr) => (
+            <li key={pr.number} className="pr">
+              <div className="pr-main">
+                <span className="pr-number">#{pr.number}</span>
+                <span className="pr-title">{pr.title}</span>
+              </div>
+              <div className="pr-meta">
+                <span>{pr.author}</span>
+                <span>{pr.mergedAt ? `merged ${when(pr.mergedAt)}` : `updated ${when(pr.updatedAt)}`}</span>
+                <span className="badge">Not yet explained</span>
+                <a href={pr.url} target="_blank" rel="noreferrer">
+                  Open on GitHub <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function Settings({
+  repos,
+  onChange,
+  onDone,
+}: {
+  repos: WatchedRepos;
+  onChange: () => Promise<void>;
+  onDone: (() => void) | undefined;
+}) {
+  const [repo, setRepo] = useState("");
+  const [baseBranch, setBaseBranch] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function watch(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.watch(repo.trim(), baseBranch.trim() || undefined);
+      setRepo("");
+      setBaseBranch("");
+      await onChange();
+    } catch (failure) {
+      setError(failure instanceof ApiFailure ? failure.message : message(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="settings-heading" className="settings">
+      <div className="list-heading">
+        <h2 id="settings-heading">Watched repos</h2>
+        {onDone && (
+          <button type="button" className="quiet" onClick={onDone}>
+            Back to PRs
+          </button>
+        )}
+      </div>
+      {repos.watchedRepos.length === 0 && (
+        <p className="muted">Point agentWatch at a repo to list its PRs. It reads GitHub with your own gh login.</p>
+      )}
+      <ul className="watched">
+        {repos.watchedRepos.map((r) => (
+          <WatchedRepoRow key={r.repo} repo={r.repo} url={r.url} baseBranch={r.baseBranch} onChange={onChange} />
+        ))}
+      </ul>
+      <form onSubmit={watch} className="watch-form">
+        <label>
+          Repo
+          <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" required />
+        </label>
+        <label>
+          Base branch
+          <input value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} placeholder="default branch" />
+        </label>
+        <button type="submit" disabled={busy}>
+          Watch repo
+        </button>
+      </form>
+      {error && <p role="alert" className="error">{error}</p>}
+    </section>
+  );
+}
+
+function WatchedRepoRow(props: { repo: string; url: string; baseBranch: string; onChange: () => Promise<void> }) {
+  const [baseBranch, setBaseBranch] = useState(props.baseBranch);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await action();
+      await props.onChange();
+    } catch (failure) {
+      setError(message(failure));
+    }
+  }
+
+  return (
+    <li className="watched-repo">
+      <a href={props.url} target="_blank" rel="noreferrer">
+        {props.repo}
+      </a>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => api.changeBaseBranch(props.repo, baseBranch.trim()));
+        }}
+      >
+        <label>
+          Base branch
+          <input value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} required />
+        </label>
+        <button type="submit" className="quiet" disabled={baseBranch.trim() === props.baseBranch}>
+          Save
+        </button>
+      </form>
+      <button type="button" className="quiet danger" onClick={() => void run(() => api.unwatch(props.repo))}>
+        Stop watching
+      </button>
+      {error && <p role="alert" className="error">{error}</p>}
+    </li>
+  );
+}
