@@ -82,7 +82,7 @@ function pointAlong(pts: [number, number][], f: number): [number, number] {
   return pts[pts.length - 1];
 }
 
-export function FlowDiagram({ block }: { block: FlowBlock }) {
+export function FlowDiagram({ block, form = 'Flow' }: { block: FlowBlock; form?: string }) {
   const [lay, setLay] = useState<Layout | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [follow, setFollow] = useState(true);
@@ -161,7 +161,7 @@ export function FlowDiagram({ block }: { block: FlowBlock }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ padding: '10px 16px', borderBottom: '1px solid #e5e7eb', display: 'flex', gap: 16, alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 15 }}>Flow</b>
+        <b style={{ fontSize: 15 }}>{form}</b>
         <span style={{ color: '#374151' }}>{block.question}</span>
         <span style={{ marginLeft: 'auto', fontSize: 12, color: '#6b7280' }}>
           <Legend color={ADDED} label="added" /> <Legend color={CHANGED} label="changed" /> <Legend color={REMOVED} label="removed" dashed />

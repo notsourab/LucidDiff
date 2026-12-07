@@ -77,3 +77,18 @@ The same PR #28, told by our own SVG renderers instead of a graph library. `spli
 - The content (`pr28.ts`) is what the builder agent would write: one question per form, captions, and a source for every element. Traced by hand from merge `1bd18dbe` and its first parent `8e04d92`.
 
 Known gaps: the full flow view is small in a narrow pane (it is a 7-layer strip); long message labels can run past their arrow; there is no reduced-motion setting yet.
+
+## Classic diagram forms: architecture, UML class, state, sequence (`/diagrams.html`)
+
+`npm run dev`, then open `/diagrams.html` (`?variant=architecture|class|state|sequence|all`, the tabs, or the ← → bar). The same PR #28 told four ways, each animated before → after, each answering one question:
+
+| Form | Answers | Notation |
+|---|---|---|
+| Architecture | which parts exist and how they connect | boxes in boundaries, labelled arrows (the flow form above) |
+| Class (UML) | which types implement what | three-compartment classes, «interface», realization (dashed, hollow triangle), dependency (dashed, open arrow), association (solid, open arrow), packages |
+| State | what a session goes through, and what survives a reload | initial pseudo-state, rounded states, `event [guard] / action` transitions, self-loops, a token walking the path |
+| Sequence | what happens on one click, in order | lanes, lifelines, calls and dashed replies |
+
+- Class and state share one engine, `StoryDiagram.tsx`: ELK lays out the union of before and after once, in authored order (so back edges like "page reload" stay back edges and interfaces sit above their implementations). Steps add, remove (a red ghost stays) or change elements; the camera frames each step; Before and After jump to either end.
+- Facts are in `pr28-forms.ts`, traced by hand from the two commits, each with file and line. One review note came out of drawing the class diagram: `MongoMappingService.repo` is typed as the concrete `MongoAbstractionRepository`, not the `AbstractionRepository` interface.
+- Known gaps: ELK's self-loop is flat; the four-up view is cramped below about 1400 px wide.

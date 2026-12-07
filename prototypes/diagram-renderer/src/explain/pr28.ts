@@ -117,7 +117,7 @@ function sequenceBlock(): SequenceBlock {
       { from: 'mms', to: 'repo', label: 'getProcessingResult(…)', note: 'A stored result is returned if this ran before, now across reloads.', source: A('services/mongo-mapping-service.ts', 189) },
       { from: 'mms', to: 'repo', label: "getMockExtractedRecords('demo-session-mock')", note: 'Records come from what the mock-extraction script seeded. If none, the route returns 503.', source: A('services/mongo-mapping-service.ts', 196) },
       { from: 'mms', to: 'repo', label: 'saveProcessingResult(result)', note: 'The result is persisted in MongoDB.', source: A('services/mongo-mapping-service.ts', 225) },
-      { from: 'route', to: 'ms', label: '200 ProcessingResult (JSON)', note: 'The route returns JSON to the browser.', reply: true, source: A('app/api/abstraction/process/route.ts', 42) },
+      { from: 'route', to: 'ms', label: '200 ProcessingResult (JSON)', note: 'The route returns JSON to the browser.', reply: true, source: A('app/api/abstraction/process/route.ts', 43) },
       { from: 'ms', to: 'queue', label: 'ProcessingResult', note: 'The queue gets the same shape of result as before.', reply: true, source: A('services/mapping-service.ts', 59) },
     ],
   };
