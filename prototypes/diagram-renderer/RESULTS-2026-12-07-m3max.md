@@ -1,4 +1,4 @@
-# Results: 2026-12-07, MacBook Pro M3 Max, Chrome 158
+# Results: 2026-12-07, MacBook Pro M3 Max, Chrome 158, DPR 1
 
 Unattended run (`npm run bench`) in a dedicated Chrome window with background throttling off. Idle frame stayed at 10 ms (100 Hz display) all through. DPR 1, viewport 1708×1306. A typical team laptop at DPR 2 will be slower: treat these as a best case.
 

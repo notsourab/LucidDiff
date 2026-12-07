@@ -1,4 +1,5 @@
 // Usage: npm run dev (in another terminal), then: npm run bench [-- 1,2,5]
+// DPR=1 npm run bench for a non-Retina screen; default is 2, like a laptop screen.
 // Runs the #3 renderer benchmark in a dedicated Chrome window with background throttling off,
 // once per scale, and prints the Markdown each run produces.
 import { spawn } from 'node:child_process';
@@ -12,7 +13,7 @@ const profile = mkdtempSync(join(tmpdir(), 'prototype-chrome-bench-'));
 const chrome = spawn(CHROME, [
   `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`, '--no-first-run', '--no-default-browser-check',
   '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
-  '--window-size=1440,900', 'about:blank',
+  '--window-size=1440,900', `--force-device-scale-factor=${process.env.DPR ?? 2}`, 'about:blank',
 ], { stdio: 'ignore' });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

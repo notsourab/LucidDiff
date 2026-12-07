@@ -48,7 +48,7 @@ It records `requestAnimationFrame` deltas and reports fps, p50, p95, p99, max an
 
 Either way, use a typical team laptop, on battery if that's how people work. Each test checks the page's idle frame rate before and after it, and voids the result if the page itself got throttled.
 
-Results so far: [RESULTS-2026-12-07-m3max.md](RESULTS-2026-12-07-m3max.md).
+Results so far, from an M3 Max: [DPR 1](RESULTS-2026-12-07-m3max.md) and [Retina, DPR 2](RESULTS-2026-12-07-m3max-retina.md). `npm run bench` uses DPR 2 by default; set `DPR=1` to change it.
 
 ## Known gaps, out of the box
 
