@@ -8,8 +8,9 @@ export const REPO = 'https://github.com/Actual-Reality/PathwaysAI';
 export const BEFORE_SHA = '8e04d9267d9af93630329d4aaf376c8cde070c98';
 export const AFTER_SHA = '1bd18dbe9a5c6bb397cff40f9b98820aa3de149f';
 
-export interface Source { path: string; line?: number; label?: string; at: 'before' | 'after' }
-export const link = (s: Source) => `${REPO}/blob/${s.at === 'before' ? BEFORE_SHA : AFTER_SHA}/${s.path}${s.line ? '#L' + s.line : ''}`;
+/** A file:line at the PR's base (before) or merge (after). `rev` pins another PR's commit; PR #28's is the default. */
+export interface Source { path: string; line?: number; label?: string; at: 'before' | 'after'; rev?: string }
+export const link = (s: Source) => `${REPO}/blob/${s.rev ?? (s.at === 'before' ? BEFORE_SHA : AFTER_SHA)}/${s.path}${s.line ? '#L' + s.line : ''}`;
 
 const C = 'apps/client/src/';
 

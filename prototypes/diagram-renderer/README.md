@@ -92,3 +92,18 @@ Known gaps: the full flow view is small in a narrow pane (it is a 7-layer strip)
 - Class and state share one engine, `StoryDiagram.tsx`: ELK lays out the union of before and after once, in authored order (so back edges like "page reload" stay back edges and interfaces sit above their implementations). Steps add, remove (a red ghost stays) or change elements; the camera frames each step; Before and After jump to either end.
 - Facts are in `pr28-forms.ts`, traced by hand from the two commits, each with file and line. One review note came out of drawing the class diagram: `MongoMappingService.repo` is typed as the concrete `MongoAbstractionRepository`, not the `AbstractionRepository` interface.
 - Known gaps: ELK's self-loop is flat; the four-up view is cramped below about 1400 px wide.
+
+## Three more forms on three more PathwaysAI PRs (`/diagrams.html`, "other PRs")
+
+`?variant=deployment|activity|decision`. Each form was picked because a change of that kind reads best in it:
+
+| Form | PR | Answers | Notation |
+|---|---|---|---|
+| Deployment (UML) | #246 Twingate replaces the SSH bastions | which machines exist and who can reach which | 3-D nodes with «stereotype», environments as boundaries, labelled links |
+| Activity (UML) | #247 smoke test gates the prod promotion | what runs, in what order, and where it can fail | swim lanes (CI, smoke job, person), actions, decision diamonds, initial and final nodes, a fail end |
+| Decision table | #263 unrecognised gender codes kept out of the survival model | which inputs now give a different result | rows of inputs, Before and After columns; changed rows show the old outcome struck through and the new one in green |
+
+- Facts are in `pr-more.ts`, traced by hand from each PR's base and merge commits, every element and row with file and line (`Source.rev` pins the commit).
+- **Finding: spatial forms need authored placement.** ELK's layered layout drew the deployment and activity diagrams as long, unreadable strips (worse with DOWN). `StoryDiagram` now has a grid mode: when every node has a `cell`, nodes sit centred in grid cells, groups wrap their members and edges are straight border-to-border lines. The builder agent would write cells for these forms; class, state and architecture still use ELK.
+- The decision table is plain HTML, not SVG: the After column fills in step by step, focus dims the other rows, and clicking a row opens its evidence.
+- Known gaps: grid edges are straight lines, so a link can cross a box when cells are not chosen with care; lane labels in the activity diagram are fixed-width.

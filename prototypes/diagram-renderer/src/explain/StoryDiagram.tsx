@@ -18,7 +18,45 @@ export const textW = (s: string, px: number, mono = false) => s.length * px * (m
 // Parent-pointing UML edges are handed to ELK reversed so that, top to bottom, parents sit above children.
 const REVERSED: EdgeStyle[] = ['realize', 'extend'];
 
+// Grid placement: nodes sit centred in their cells, groups wrap their members, edges are straight
+// lines between box borders (a deployment diagram's communication paths).
+function gridLayout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) => { w: number; h: number }): Layout {
+  const { col, row } = block.grid ?? { col: 260, row: 120 };
+  const nodes: Layout['nodes'] = {}, groups: Layout['groups'] = {}, edges: Layout['edges'] = {};
+  for (const n of block.nodes) {
+    const s = size(n), [c, r] = n.cell!;
+    nodes[n.id] = { x: c * col + col / 2 - s.w / 2, y: r * row + row / 2 - s.h / 2 + 40, w: s.w, h: s.h };
+  }
+  const members = (gid: string): string[] => [
+    ...block.nodes.filter((n) => n.group === gid).map((n) => n.id),
+    ...block.groups.filter((g) => g.parent === gid).flatMap((g) => members(g.id)),
+  ];
+  for (const g of block.groups) {
+    const bs = members(g.id).map((id) => nodes[id]);
+    if (!bs.length) continue;
+    const x0 = Math.min(...bs.map((b) => b.x)) - 22, y0 = Math.min(...bs.map((b) => b.y)) - 38;
+    const x1 = Math.max(...bs.map((b) => b.x + b.w)) + 22, y1 = Math.max(...bs.map((b) => b.y + b.h)) + 18;
+    groups[g.id] = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  // Where the line from a box's centre towards (tx, ty) leaves the box.
+  const border = (b: Box, tx: number, ty: number): [number, number] => {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = tx - cx, dy = ty - cy;
+    const k = 1 / Math.max(Math.abs(dx) / (b.w / 2 + 4), Math.abs(dy) / (b.h / 2 + 4), 1e-9);
+    return [cx + dx * k, cy + dy * k];
+  };
+  for (const e of block.edges) {
+    const a = nodes[e.from], b = nodes[e.to];
+    if (!a || !b) continue;
+    const p0 = border(a, b.x + b.w / 2, b.y + b.h / 2), p1 = border(b, a.x + a.w / 2, a.y + a.h / 2);
+    const lw = e.label ? textW(e.label, 11) + 10 : 0;
+    edges[e.id] = { pts: [p0, p1], label: e.label ? { x: (p0[0] + p1[0]) / 2 - lw / 2, y: (p0[1] + p1[1]) / 2 - 8, w: lw, h: 16 } : undefined };
+  }
+  const all = [...Object.values(nodes), ...Object.values(groups)];
+  return { nodes, groups, edges, w: Math.max(...all.map((b) => b.x + b.w)), h: Math.max(...all.map((b) => b.y + b.h)) };
+}
+
 async function layout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) => { w: number; h: number }, direction: string): Promise<Layout> {
+  if (block.nodes.every((n) => n.cell)) return gridLayout(block, size);
   const elk = new ELK();
   const leaf = (n: N) => { const s = size(n); return { id: n.id, width: s.w, height: s.h }; };
   type ElkIn = { id: string; layoutOptions?: Record<string, string>; children?: ElkIn[]; width?: number; height?: number };

@@ -9,7 +9,8 @@ const A = (path: string, line: number, label?: string): Source => ({ path: C + p
 // ---------- shared story shape ----------
 
 export type EdgeStyle = 'realize' | 'extend' | 'depend' | 'assoc' | 'transition';
-export interface StoryNode { id: string; group?: string; sources: Source[]; note?: string }
+/** `cell` places a node on a grid (column, row) instead of letting ELK lay it out; spatial forms use it. */
+export interface StoryNode { id: string; group?: string; sources: Source[]; note?: string; cell?: [number, number] }
 export interface StoryEdge { id: string; from: string; to: string; label?: string; style: EdgeStyle }
 export interface StoryGroup { id: string; label: string; parent?: string }
 export interface StoryBlock<N extends StoryNode = StoryNode> {
@@ -18,6 +19,7 @@ export interface StoryBlock<N extends StoryNode = StoryNode> {
   nodes: N[];
   edges: StoryEdge[];
   steps: FlowStep[];
+  grid?: { col: number; row: number }; // cell size when every node has a cell
 }
 
 // ---------- UML class diagram ----------
