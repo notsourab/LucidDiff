@@ -26,10 +26,10 @@
         "--limit",
         "50",
         "--json",
-        "number,title,url,author,state,isDraft,baseRefName,headRefOid,createdAt,updatedAt,mergedAt"
+        "number,title,url,author,state,isDraft,baseRefName,headRefOid,updatedAt,mergedAt"
       ],
       "exitCode": 0,
-      "stdout": "[{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"createdAt\":\"2026-12-07T16:40:18Z\",\"headRefOid\":\"9651db5155e4fbb169753869afbc96d9f95ac400\",\"isDraft\":false,\"mergedAt\":\"2026-12-07T19:12:24Z\",\"number\":18,\"state\":\"MERGED\",\"title\":\"Add glossary, ADRs and pedagogy research behind the agentWatch spec\",\"updatedAt\":\"2026-12-07T19:12:24Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/18\"}]\n",
+      "stdout": "[{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"headRefOid\":\"9651db5155e4fbb169753869afbc96d9f95ac400\",\"isDraft\":false,\"mergedAt\":\"2026-12-07T19:12:24Z\",\"number\":18,\"state\":\"MERGED\",\"title\":\"Add glossary, ADRs and pedagogy research behind the agentWatch spec\",\"updatedAt\":\"2026-12-07T19:12:24Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/18\"}]\n",
       "stderr": ""
     },
     {
@@ -45,7 +45,7 @@
         "--limit",
         "100",
         "--json",
-        "number,title,url,author,state,isDraft,baseRefName,headRefOid,createdAt,updatedAt,mergedAt"
+        "number,title,url,author,state,isDraft,baseRefName,headRefOid,updatedAt,mergedAt"
       ],
       "exitCode": 0,
       "stdout": "[]\n",

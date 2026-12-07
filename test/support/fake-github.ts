@@ -1,13 +1,13 @@
 import recording from "../fixtures/github/recorded-prs.json" with { type: "json" };
-import type { GitHubError, PullRequest, Repository } from "../../src/server/domain/github.js";
+import type { GitHubError, GitHubRepository, PullRequest } from "../../src/server/domain/github.js";
 import type { GitHubGateway, PullRequestQuery } from "../../src/server/gateways/github.gateway.js";
 import { err, ok, type Result } from "../../src/server/lib/result.js";
 
-interface RecordedRepository extends Repository {
+interface RecordedRepository extends GitHubRepository {
   pullRequests: PullRequest[];
 }
 
-/** Stands in for GitHub, serving the PRs recorded in test/fixtures/github. */
+/** Stands in for GitHub, serving the PR list in test/fixtures/github (synthetic, in gh's order). */
 export class FakeGitHub implements GitHubGateway {
   private outage: string | null = null;
   private readonly repositories: RecordedRepository[];
@@ -17,7 +17,8 @@ export class FakeGitHub implements GitHubGateway {
   }
 
   static recorded(): RecordedRepository[] {
-    // SAFETY: the fixture is written in the gateway's own PullRequest shape.
+    // SAFETY: the fixture is written in the gateway's own PullRequest shape (plus createdAt,
+    // kept so the recording lists PRs newest-created first, as gh does).
     return structuredClone(recording.repositories) as RecordedRepository[];
   }
 
@@ -26,7 +27,7 @@ export class FakeGitHub implements GitHubGateway {
     this.outage = message;
   }
 
-  async getRepository(id: string): Promise<Result<Repository, GitHubError>> {
+  async getRepository(id: string): Promise<Result<GitHubRepository, GitHubError>> {
     if (this.outage) return err({ kind: "unavailable", message: this.outage });
     const repository = this.find(id);
     if (!repository) return err({ kind: "not-found" });

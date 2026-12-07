@@ -1,16 +1,15 @@
 import type { GitHubError } from "../domain/github.js";
-import { isRepositoryId, sameRepository, type WatchedRepo } from "../domain/watched-repo.js";
+import { findWatchedRepo, sameRepository, type WatchedRepo } from "../domain/watched-repo.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
-import type { Settings, SettingsRepository } from "../repositories/settings.repository.js";
+import type { Settings, SettingsError, SettingsRepository } from "../repositories/settings.repository.js";
 
 export type WatchedRepoError =
-  | { kind: "invalid-repo" }
-  | { kind: "invalid-base-branch" }
   | { kind: "repo-not-found" }
   | { kind: "already-watched" }
   | { kind: "not-watched" }
-  | { kind: "github-unavailable"; message: string };
+  | { kind: "github-unavailable"; message: string }
+  | SettingsError;
 
 export interface WatchedReposView {
   current: WatchedRepo | null;
@@ -18,7 +17,18 @@ export interface WatchedReposView {
 }
 
 /** The Teammate's Watched repos, their Base branches, and which one they are looking at. */
-export class WatchedReposService {
+export interface WatchedRepos {
+  list(): Promise<Result<WatchedReposView, WatchedRepoError>>;
+  find(id: string): Promise<Result<WatchedRepo, WatchedRepoError>>;
+  /** Without a Base branch, the repo's default branch is used. The first repo added becomes current. */
+  add(repo: string, baseBranch?: string): Promise<Result<WatchedRepo, WatchedRepoError>>;
+  changeBaseBranch(repo: string, baseBranch: string): Promise<Result<WatchedRepo, WatchedRepoError>>;
+  /** If the removed repo was current, the first remaining Watched repo becomes current. */
+  remove(repo: string): Promise<Result<void, WatchedRepoError>>;
+  select(repo: string): Promise<Result<WatchedRepo, WatchedRepoError>>;
+}
+
+export class WatchedReposService implements WatchedRepos {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -26,75 +36,63 @@ export class WatchedReposService {
     private readonly github: GitHubGateway,
   ) {}
 
-  async list(): Promise<WatchedReposView> {
-    const settings = await this.settings.load();
-    const current = settings.watchedRepos.find((r) => settings.currentRepo !== null && sameRepository(r.id, settings.currentRepo));
-    return { current: current ?? null, watchedRepos: settings.watchedRepos };
+  async list(): Promise<Result<WatchedReposView, WatchedRepoError>> {
+    const loaded = await this.settings.load();
+    if (!loaded.ok) return loaded;
+    const { watchedRepos, currentRepo } = loaded.value;
+    const current = currentRepo === null ? undefined : findWatchedRepo(watchedRepos, currentRepo);
+    return ok({ current: current ?? null, watchedRepos });
   }
 
-  async find(id: string): Promise<WatchedRepo | undefined> {
-    const settings = await this.settings.load();
-    return settings.watchedRepos.find((r) => sameRepository(r.id, id));
+  async find(id: string): Promise<Result<WatchedRepo, WatchedRepoError>> {
+    const loaded = await this.settings.load();
+    if (!loaded.ok) return loaded;
+    return watched(loaded.value, id);
   }
 
-  async add(input: { repo: unknown; baseBranch?: unknown }): Promise<Result<WatchedRepo, WatchedRepoError>> {
-    if (!isRepositoryId(input.repo)) return err({ kind: "invalid-repo" });
-    if (input.baseBranch !== undefined && !isBranchName(input.baseBranch)) {
-      return err({ kind: "invalid-base-branch" });
-    }
-    const repoId = input.repo;
-    const baseBranch = input.baseBranch;
-    const found = await this.github.getRepository(repoId);
+  async add(repo: string, baseBranch?: string): Promise<Result<WatchedRepo, WatchedRepoError>> {
+    const found = await this.github.getRepository(repo);
     if (!found.ok) return err(fromGitHub(found.error));
     const repository = found.value;
 
     return this.update((settings) => {
-      if (settings.watchedRepos.some((r) => sameRepository(r.id, repository.id))) {
-        return err({ kind: "already-watched" });
-      }
-      const watched: WatchedRepo = {
+      if (findWatchedRepo(settings.watchedRepos, repository.id)) return err({ kind: "already-watched" });
+      const added: WatchedRepo = {
         id: repository.id,
         url: repository.url,
         baseBranch: baseBranch ?? repository.defaultBranch,
       };
-      settings.watchedRepos.push(watched);
-      settings.currentRepo ??= watched.id;
-      return ok(watched);
+      settings.watchedRepos.push(added);
+      settings.currentRepo ??= added.id;
+      return ok(added);
     });
   }
 
-  /** Sets the branch this Watched repo's PRs merge into. */
-  changeBaseBranch(repo: string, baseBranch: unknown): Promise<Result<WatchedRepo, WatchedRepoError>> {
-    if (!isBranchName(baseBranch)) return Promise.resolve(err({ kind: "invalid-base-branch" }));
+  changeBaseBranch(repo: string, baseBranch: string): Promise<Result<WatchedRepo, WatchedRepoError>> {
     return this.update((settings) => {
-      const watched = settings.watchedRepos.find((r) => sameRepository(r.id, repo));
-      if (!watched) return err({ kind: "not-watched" });
-      watched.baseBranch = baseBranch;
-      return ok(watched);
+      const found = watched(settings, repo);
+      if (found.ok) found.value.baseBranch = baseBranch;
+      return found;
     });
   }
 
-  /** Stops watching a repo. If it was current, the first remaining Watched repo becomes current. */
   remove(repo: string): Promise<Result<void, WatchedRepoError>> {
     return this.update((settings) => {
-      const index = settings.watchedRepos.findIndex((r) => sameRepository(r.id, repo));
-      if (index === -1) return err({ kind: "not-watched" });
-      const [removed] = settings.watchedRepos.splice(index, 1);
-      if (removed && settings.currentRepo !== null && sameRepository(settings.currentRepo, removed.id)) {
+      const found = watched(settings, repo);
+      if (!found.ok) return found;
+      settings.watchedRepos = settings.watchedRepos.filter((r) => r !== found.value);
+      if (settings.currentRepo !== null && sameRepository(settings.currentRepo, found.value.id)) {
         settings.currentRepo = settings.watchedRepos[0]?.id ?? null;
       }
       return ok(undefined);
     });
   }
 
-  /** Makes another Watched repo the one the Teammate is looking at. */
-  select(repo: unknown): Promise<Result<WatchedRepo, WatchedRepoError>> {
-    if (!isRepositoryId(repo)) return Promise.resolve(err({ kind: "invalid-repo" }));
+  select(repo: string): Promise<Result<WatchedRepo, WatchedRepoError>> {
     return this.update((settings) => {
-      const watched = settings.watchedRepos.find((r) => sameRepository(r.id, repo));
-      if (!watched) return err({ kind: "not-watched" });
-      settings.currentRepo = watched.id;
-      return ok(watched);
+      const found = watched(settings, repo);
+      if (found.ok) settings.currentRepo = found.value.id;
+      return found;
     });
   }
 
@@ -102,19 +100,22 @@ export class WatchedReposService {
   private update<T>(
     change: (settings: Settings) => Result<T, WatchedRepoError>,
   ): Promise<Result<T, WatchedRepoError>> {
-    const run = this.queue.then(async () => {
-      const settings = await this.settings.load();
-      const result = change(settings);
-      if (result.ok) await this.settings.save(settings);
-      return result;
+    const run = this.queue.then(async (): Promise<Result<T, WatchedRepoError>> => {
+      const loaded = await this.settings.load();
+      if (!loaded.ok) return loaded;
+      const result = change(loaded.value);
+      if (!result.ok) return result;
+      const saved = await this.settings.save(loaded.value);
+      return saved.ok ? result : saved;
     });
     this.queue = run.catch(() => undefined);
     return run;
   }
 }
 
-function isBranchName(value: unknown): value is string {
-  return typeof value === "string" && value.trim() !== "" && value === value.trim();
+function watched(settings: Settings, id: string): Result<WatchedRepo, WatchedRepoError> {
+  const found = findWatchedRepo(settings.watchedRepos, id);
+  return found ? ok(found) : err({ kind: "not-watched" });
 }
 
 function fromGitHub(error: GitHubError): WatchedRepoError {

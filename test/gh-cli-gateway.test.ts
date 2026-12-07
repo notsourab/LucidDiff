@@ -13,17 +13,24 @@ function recordedGh(args: string[]): Promise<GhResult> {
 }
 
 describe("reading GitHub through the Teammate's gh login", () => {
-  test("a Watched repo added without a Base branch uses GitHub's default branch, and its merged PRs are listed", async () => {
+  test("a Watched repo added without a Base branch uses GitHub's default branch", async () => {
     const agentWatch = await startAgentWatch({ github: new GhCliGateway(recordedGh) });
-    const added = await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
 
-    const response = await agentWatch.get("/api/watched-repos/notsourab/agentWatch/pull-requests?state=merged");
+    const response = await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
 
-    expect(added.body).toEqual({
+    expect(response.body).toEqual({
       repo: "notsourab/agentWatch",
       url: "https://github.com/notsourab/agentWatch",
       baseBranch: "main",
     });
+  });
+
+  test("a Watched repo's merged PRs are read from gh", async () => {
+    const agentWatch = await startAgentWatch({ github: new GhCliGateway(recordedGh) });
+    await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
+
+    const response = await agentWatch.get("/api/watched-repos/notsourab/agentWatch/pull-requests?state=merged");
+
     expect(response.body.pullRequests).toEqual([
       {
         number: 18,

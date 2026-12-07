@@ -6,12 +6,21 @@ export interface WatchedRepo {
 }
 
 /** "owner/name", as GitHub allows them. */
-const REPOSITORY_ID = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
+const REPOSITORY_ID = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/(?!\.\.?$)[A-Za-z0-9._-]+$/;
 
 export function isRepositoryId(value: unknown): value is string {
-  return typeof value === "string" && REPOSITORY_ID.test(value) && !value.endsWith("/.") && !value.endsWith("/..");
+  return typeof value === "string" && REPOSITORY_ID.test(value);
 }
 
+export function isBranchName(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "" && value === value.trim();
+}
+
+/** GitHub repository ids are case-insensitive. */
 export function sameRepository(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
+}
+
+export function findWatchedRepo(repos: WatchedRepo[], id: string): WatchedRepo | undefined {
+  return repos.find((r) => sameRepository(r.id, id));
 }

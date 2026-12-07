@@ -49,6 +49,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const text = await response.text();
   const json: unknown = text ? JSON.parse(text) : undefined;
   if (!response.ok) {
+    // SAFETY: every API error is { error: { code, message } }; both reads are optional in case one isn't.
     const error = (json as { error?: { code?: string; message?: string } } | undefined)?.error;
     throw new ApiFailure(response.status, error?.code ?? "unknown", error?.message ?? response.statusText);
   }

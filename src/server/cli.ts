@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { startServer, type RunningServer } from "./app.js";
 import { GhCliGateway, runGh } from "./gateways/gh-cli.gateway.js";
+import { hasErrorCode } from "./lib/errors.js";
 
 const DEFAULT_PORT = 4317;
 
@@ -60,7 +61,7 @@ async function main(): Promise<number> {
   try {
     server = await startServer({ ...options, port });
   } catch (error) {
-    if (!isAddressInUse(error) || values.port !== undefined) throw error;
+    if (!hasErrorCode(error, "EADDRINUSE") || values.port !== undefined) throw error;
     server = await startServer({ ...options, port: 0 });
   }
 
@@ -73,10 +74,6 @@ async function main(): Promise<number> {
   });
   await server.close();
   return 0;
-}
-
-function isAddressInUse(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "EADDRINUSE";
 }
 
 /** Best effort: the URL is printed in case no browser opens. */

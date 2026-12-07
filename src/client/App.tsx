@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiFailure, type PullRequest, type PullRequestState, type WatchedRepos } from "./api.ts";
+import { api, ApiFailure, type PullRequest, type PullRequestState, type WatchedRepo, type WatchedRepos } from "./api.ts";
 
 type Load<T> = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "loaded"; value: T };
 
@@ -8,6 +8,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export function App() {
   const [repos, setRepos] = useState<Load<WatchedRepos>>({ kind: "loading" });
   const [showSettings, setShowSettings] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -37,7 +38,12 @@ export function App() {
               <select
                 value={current ?? ""}
                 onChange={async (event) => {
-                  await api.select(event.target.value);
+                  setSwitchError(null);
+                  try {
+                    await api.select(event.target.value);
+                  } catch (error) {
+                    setSwitchError(message(error));
+                  }
                   await reload();
                 }}
               >
@@ -57,6 +63,7 @@ export function App() {
         </>
       }
     >
+      {switchError && <p role="alert" className="error">{switchError}</p>}
       {settingsOpen ? (
         <Settings repos={repos.value} onChange={reload} onDone={current === null ? undefined : () => setShowSettings(false)} />
       ) : (
@@ -197,7 +204,7 @@ function Settings({
       )}
       <ul className="watched">
         {repos.watchedRepos.map((r) => (
-          <WatchedRepoRow key={r.repo} repo={r.repo} url={r.url} baseBranch={r.baseBranch} onChange={onChange} />
+          <WatchedRepoRow key={r.repo} watched={r} onChange={onChange} />
         ))}
       </ul>
       <form onSubmit={watch} className="watch-form">
@@ -218,15 +225,15 @@ function Settings({
   );
 }
 
-function WatchedRepoRow(props: { repo: string; url: string; baseBranch: string; onChange: () => Promise<void> }) {
-  const [baseBranch, setBaseBranch] = useState(props.baseBranch);
+function WatchedRepoRow({ watched, onChange }: { watched: WatchedRepo; onChange: () => Promise<void> }) {
+  const [baseBranch, setBaseBranch] = useState(watched.baseBranch);
   const [error, setError] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
     try {
       await action();
-      await props.onChange();
+      await onChange();
     } catch (failure) {
       setError(message(failure));
     }
@@ -234,24 +241,24 @@ function WatchedRepoRow(props: { repo: string; url: string; baseBranch: string; 
 
   return (
     <li className="watched-repo">
-      <a href={props.url} target="_blank" rel="noreferrer">
-        {props.repo}
+      <a href={watched.url} target="_blank" rel="noreferrer">
+        {watched.repo}
       </a>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void run(() => api.changeBaseBranch(props.repo, baseBranch.trim()));
+          void run(() => api.changeBaseBranch(watched.repo, baseBranch.trim()));
         }}
       >
         <label>
           Base branch
           <input value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} required />
         </label>
-        <button type="submit" className="quiet" disabled={baseBranch.trim() === props.baseBranch}>
+        <button type="submit" className="quiet" disabled={baseBranch.trim() === watched.baseBranch}>
           Save
         </button>
       </form>
-      <button type="button" className="quiet danger" onClick={() => void run(() => api.unwatch(props.repo))}>
+      <button type="button" className="quiet danger" onClick={() => void run(() => api.unwatch(watched.repo))}>
         Stop watching
       </button>
       {error && <p role="alert" className="error">{error}</p>}

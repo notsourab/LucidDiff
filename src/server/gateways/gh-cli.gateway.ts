@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import type { GitHubError, PullRequest, PullRequestState, Repository } from "../domain/github.js";
+import type { GitHubError, GitHubRepository, PullRequest, PullRequestState } from "../domain/github.js";
+import { hasErrorCode } from "../lib/errors.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { GitHubGateway, PullRequestQuery } from "./github.gateway.js";
 
@@ -21,14 +22,14 @@ export const runGh: RunGh = (args) =>
         env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" },
       },
       (error, stdout, stderr) => {
-        if (error && "code" in error && error.code === "ENOENT") return resolve({ kind: "not-installed" });
+        if (hasErrorCode(error, "ENOENT")) return resolve({ kind: "not-installed" });
         const exitCode = error ? (typeof error.code === "number" ? error.code : 1) : 0;
         resolve({ kind: "exited", exitCode, stdout, stderr });
       },
     );
   });
 
-const PR_FIELDS = "number,title,url,author,state,isDraft,baseRefName,headRefOid,createdAt,updatedAt,mergedAt";
+const PR_FIELDS = "number,title,url,author,state,isDraft,baseRefName,headRefOid,updatedAt,mergedAt";
 
 interface GhRepository {
   nameWithOwner: string;
@@ -45,7 +46,6 @@ interface GhPullRequest {
   isDraft: boolean;
   baseRefName: string;
   headRefOid: string;
-  createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
 }
@@ -60,7 +60,7 @@ const STATES: Record<GhPullRequest["state"], PullRequestState> = {
 export class GhCliGateway implements GitHubGateway {
   constructor(private readonly gh: RunGh = runGh) {}
 
-  async getRepository(id: string): Promise<Result<Repository, GitHubError>> {
+  async getRepository(id: string): Promise<Result<GitHubRepository, GitHubError>> {
     const result = await this.json<GhRepository>(["repo", "view", id, "--json", "nameWithOwner,url,defaultBranchRef"]);
     if (!result.ok) return result;
     const repo = result.value;
@@ -96,7 +96,6 @@ export class GhCliGateway implements GitHubGateway {
         isDraft: pr.isDraft,
         baseBranch: pr.baseRefName,
         headSha: pr.headRefOid,
-        createdAt: pr.createdAt,
         updatedAt: pr.updatedAt,
         mergedAt: pr.mergedAt,
       })),

@@ -3,7 +3,7 @@ import type { PullRequest } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
-import type { WatchedReposService } from "./watched-repos.service.js";
+import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 export type PullRequestListState = "open" | "merged";
 
@@ -18,26 +18,29 @@ export interface PullRequestList {
   pullRequests: ListedPullRequest[];
 }
 
-export type PullRequestListError =
-  | { kind: "not-watched" }
-  | { kind: "github-unavailable"; message: string };
-
-const LIMITS: Record<PullRequestListState, number> = { open: 100, merged: 50 };
+export type PullRequestListError = WatchedRepoError;
 
 /** The PRs of a Watched repo that a Reviewer chooses from. */
-export class PullRequestsService {
-  constructor(
-    private readonly watchedRepos: WatchedReposService,
-    private readonly github: GitHubGateway,
-  ) {}
-
+export interface PullRequests {
   /**
    * Open PRs are those waiting for review: not drafts, merging into the Base branch,
    * most recently updated first. Merged PRs are most recently merged first.
    */
+  list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>>;
+}
+
+const LIMITS: Record<PullRequestListState, number> = { open: 100, merged: 50 };
+
+export class PullRequestsService implements PullRequests {
+  constructor(
+    private readonly watchedRepos: Pick<WatchedRepos, "find">,
+    private readonly github: GitHubGateway,
+  ) {}
+
   async list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>> {
-    const watchedRepo = await this.watchedRepos.find(repoId);
-    if (!watchedRepo) return err({ kind: "not-watched" });
+    const found = await this.watchedRepos.find(repoId);
+    if (!found.ok) return found;
+    const watchedRepo = found.value;
 
     const fetched = await this.github.listPullRequests(watchedRepo.id, {
       state,

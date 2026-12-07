@@ -1,5 +1,5 @@
 /** A repository on GitHub, identified by "owner/name". */
-export interface Repository {
+export interface GitHubRepository {
   id: string;
   url: string;
   defaultBranch: string;
@@ -17,7 +17,6 @@ export interface PullRequest {
   isDraft: boolean;
   baseBranch: string;
   headSha: string;
-  createdAt: string;
   updatedAt: string;
   mergedAt: string | null;
 }

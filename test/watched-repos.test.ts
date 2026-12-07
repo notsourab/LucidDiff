@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { startAgentWatch, stopAll } from "./support/harness.js";
 
@@ -70,5 +72,26 @@ describe("Watched repos", () => {
     const response = await agentWatch.get("/api/watched-repos");
     expect(response.body.current).toBe("acme/infra");
     expect(response.body.watchedRepos.map((r: { repo: string }) => r.repo)).toEqual(["acme/infra"]);
+  });
+
+  test("switching to a repo that isn't watched is refused and leaves the current repo as it was", async () => {
+    const agentWatch = await startAgentWatch();
+    await agentWatch.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+
+    const response = await agentWatch.put("/api/current-repo", { repo: "acme/infra" });
+
+    expect(response.status).toBe(404);
+    expect((await agentWatch.get("/api/watched-repos")).body.current).toBe("acme/pathways");
+  });
+
+  test("a damaged settings file is reported by name rather than failing silently", async () => {
+    const agentWatch = await startAgentWatch();
+    await writeFile(join(agentWatch.dataDir, "settings.json"), "{ not json", "utf8");
+
+    const response = await agentWatch.get("/api/watched-repos");
+
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe("settings-unreadable");
+    expect(response.body.error.message).toContain(join(agentWatch.dataDir, "settings.json"));
   });
 });

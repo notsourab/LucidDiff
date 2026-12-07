@@ -1,4 +1,4 @@
-import type { GitHubError, PullRequest, Repository } from "../domain/github.js";
+import type { GitHubError, GitHubRepository, PullRequest } from "../domain/github.js";
 import type { Result } from "../lib/result.js";
 
 export interface PullRequestQuery {
@@ -12,7 +12,7 @@ export interface PullRequestQuery {
  * agentWatch never writes to GitHub.
  */
 export interface GitHubGateway {
-  getRepository(id: string): Promise<Result<Repository, GitHubError>>;
+  getRepository(id: string): Promise<Result<GitHubRepository, GitHubError>>;
   listPullRequests(
     repositoryId: string,
     query: PullRequestQuery,
