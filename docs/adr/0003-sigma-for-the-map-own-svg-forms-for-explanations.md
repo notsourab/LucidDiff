@@ -21,7 +21,7 @@ The prototype is on branch `sourab/3-renderer-prototype` (PR #22), with the meas
 | Cytoscape.js (Canvas 2D) | 10.4 ms, passes | zoom and expand fail at 20 ms | passes |
 | Sigma.js (WebGL) | 10.6 ms, passes | passes | passes |
 
-Every renderer drew the Explanation-sized diagram at 60 fps, so performance does not force a choice there.
+Every renderer drew the Explanation-sized diagram at 60 fps (worst p95 11.9 ms, rerun after a benchmark fix found in review), so performance does not force a choice there.
 
 ## Considered Options
 
@@ -32,7 +32,10 @@ Every renderer drew the Explanation-sized diagram at 60 fps, so performance does
 
 ## Consequences
 
-- **The Codebase map's look is built from Sigma programs, and this is the lock-in.** Out of the box, Sigma draws nodes as discs, with no directory frames and no arrowheads, so each of those needs a custom WebGL program. The map sits behind a small renderer seam (`setGraph`, `setCamera`), so another renderer can replace Sigma, but those programs would not carry over.
-- **The builder writes structured data for each form.** For each form it writes elements, steps and narration, with a file-and-line source for every element. The spatial forms, deployment and activity, also need a grid cell for every node, because automatic layered layout (ELK) draws them as unreadable strips. Architecture, class and state use ELK.
+- **The Codebase map's look is built from Sigma's rendering programs, and this is the lock-in.**
+  - Boxes and arrowheads need configuration only. Sigma 4 has built-in shapes such as `sdfRectangle` and `sdfSquare`, and edge ends such as `extremityArrow` (Sigma's [v3 to v4 migration guide](https://www.sigmajs.org/how-to/technical/migration-v3-v4/)). The prototype just used the default discs.
+  - Directory frames, the boxes drawn around a directory's components, are the custom part. They need a custom layer program or an overlay.
+  - The map sits behind a small renderer seam (`setGraph`, `setCamera`), so another renderer can replace Sigma. But that configuration and the frame layer would not carry over.
+- **The builder writes structured data for each form.** For each form it writes elements, steps and narration, with a file-and-line source for every element, relations included. The prototype only gave sources to nodes, sequence messages and table rows. The spatial forms, deployment and activity, also need a grid cell for every node, because automatic layered layout (ELK) draws them as unreadable strips. Architecture, class and state use ELK.
 - **Every animation frame is a pure function of the step and the progress through it.** So Play, scrubbing and stepping always show the same frame.
 - **The numbers come from one high-end machine, the primary user's M3 Max.** They are the baseline for now, and dev work goes ahead on them. Issue #24 checks them on an M1 and an M5 MacBook Air without blocking anything; revisit this decision only if an Air fails.
