@@ -3,11 +3,14 @@ import type { GitHubError, GitHubRepository, PullRequest } from "../../src/serve
 import type { GitHubGateway, PullRequestQuery } from "../../src/server/gateways/github.gateway.js";
 import { err, ok, type Result } from "../../src/server/lib/result.js";
 
-interface RecordedRepository extends GitHubRepository {
+export interface RecordedRepository extends GitHubRepository {
   pullRequests: PullRequest[];
 }
 
-/** Stands in for GitHub, serving the PR list in test/fixtures/github (synthetic, in gh's order). */
+/**
+ * Stands in for GitHub, serving the synthetic PRs in test/fixtures/github and
+ * answering PR queries the way GhCliGateway's gh search does.
+ */
 export class FakeGitHub implements GitHubGateway {
   private outage: string | null = null;
   private readonly repositories: RecordedRepository[];
@@ -45,6 +48,8 @@ export class FakeGitHub implements GitHubGateway {
     return ok(
       repository.pullRequests
         .filter((pr) => pr.state === query.state && pr.baseBranch === query.baseBranch)
+        .filter((pr) => query.drafts === "include" || !pr.isDraft)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, query.limit),
     );
   }

@@ -29,7 +29,10 @@ export interface PullRequests {
   list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>>;
 }
 
-const LIMITS: Record<PullRequestListState, number> = { open: 100, merged: 50 };
+const OPEN_LIMIT = 100;
+const MERGED_LIMIT = 50;
+/** How many recently updated merged PRs to fetch to find the most recently merged ones. */
+const MERGED_WINDOW = 100;
 
 export class PullRequestsService implements PullRequests {
   constructor(
@@ -42,11 +45,12 @@ export class PullRequestsService implements PullRequests {
     if (!found.ok) return found;
     const watchedRepo = found.value;
 
-    const fetched = await this.github.listPullRequests(watchedRepo.id, {
-      state,
-      baseBranch: watchedRepo.baseBranch,
-      limit: LIMITS[state],
-    });
+    const fetched = await this.github.listPullRequests(
+      watchedRepo.id,
+      state === "open"
+        ? { state, baseBranch: watchedRepo.baseBranch, drafts: "exclude", limit: OPEN_LIMIT }
+        : { state, baseBranch: watchedRepo.baseBranch, drafts: "include", limit: MERGED_WINDOW },
+    );
     if (!fetched.ok) {
       const message =
         fetched.error.kind === "not-found"
@@ -55,14 +59,22 @@ export class PullRequestsService implements PullRequests {
       return err({ kind: "github-unavailable", message });
     }
 
-    const pullRequests = fetched.value
-      .filter((pr) => state === "merged" || !pr.isDraft)
-      .sort(state === "open" ? byNewest((pr) => pr.updatedAt) : byNewest((pr) => pr.mergedAt ?? ""))
-      .map((pullRequest) => ({ pullRequest, explanation: NOT_YET_EXPLAINED }));
+    const chosen = state === "open" ? fetched.value : mostRecentlyMerged(fetched.value);
+    const pullRequests = chosen.map((pullRequest) => ({ pullRequest, explanation: NOT_YET_EXPLAINED }));
     return ok({ watchedRepo, state, pullRequests });
   }
 }
 
-function byNewest(key: (pr: PullRequest) => string) {
-  return (a: PullRequest, b: PullRequest) => key(b).localeCompare(key(a));
+/**
+ * GitHub can't list PRs by merge time, so `window` holds the most recently updated merged PRs.
+ * Merging updates a PR, so every PR merged at or after the window's oldest update is in the window;
+ * PRs merged before it may have peers outside the window and are left out rather than listed with gaps.
+ */
+function mostRecentlyMerged(window: PullRequest[]): PullRequest[] {
+  const oldestUpdate =
+    window.length < MERGED_WINDOW ? "" : window.reduce((oldest, pr) => (pr.updatedAt < oldest ? pr.updatedAt : oldest), "~");
+  return window
+    .filter((pr) => (pr.mergedAt ?? "") >= oldestUpdate)
+    .sort((a, b) => (b.mergedAt ?? "").localeCompare(a.mergedAt ?? ""))
+    .slice(0, MERGED_LIMIT);
 }

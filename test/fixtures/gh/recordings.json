@@ -1,5 +1,5 @@
 {
-  "$comment": "Output of gh 2.103 recorded on 2026-12-07 against notsourab/agentWatch. Author name and node id removed.",
+  "$comment": "Output of gh 2.103 recorded on 2026-12-07 (PR lists re-recorded 2026-12-08) against notsourab/agentWatch. Author name and node id removed.",
   "recordings": [
     {
       "args": [
@@ -23,8 +23,10 @@
         "merged",
         "--base",
         "main",
+        "--search",
+        "sort:updated-desc",
         "--limit",
-        "50",
+        "100",
         "--json",
         "number,title,url,author,state,isDraft,baseRefName,headRefOid,updatedAt,mergedAt"
       ],
@@ -42,13 +44,15 @@
         "open",
         "--base",
         "main",
+        "--search",
+        "draft:false sort:updated-desc",
         "--limit",
         "100",
         "--json",
         "number,title,url,author,state,isDraft,baseRefName,headRefOid,updatedAt,mergedAt"
       ],
       "exitCode": 0,
-      "stdout": "[]\n",
+      "stdout": "[{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"headRefOid\":\"84b8d6cdceb901673cb73af0d2122ded85ce3f16\",\"isDraft\":false,\"mergedAt\":null,\"number\":23,\"state\":\"OPEN\",\"title\":\"ADR 0003: Sigma.js for the Codebase map, own SVG diagram forms for Explanations\",\"updatedAt\":\"2026-12-08T21:08:25Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/23\"},{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"headRefOid\":\"dfe4472868e05d6b5dab6b5eb79968949169f75a\",\"isDraft\":false,\"mergedAt\":null,\"number\":22,\"state\":\"OPEN\",\"title\":\"Prototype #3: diagram renderer benchmark and classic diagram forms\",\"updatedAt\":\"2026-12-08T21:08:21Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/22\"},{\"author\":{\"is_bot\":false,\"login\":\"notsourab\"},\"baseRefName\":\"main\",\"headRefOid\":\"005349996fae75a67cfe64a92e8b4dcc1ba7e0cb\",\"isDraft\":false,\"mergedAt\":null,\"number\":21,\"state\":\"OPEN\",\"title\":\"Tracer bullet: local command lists a Watched repo's open and merged PRs\",\"updatedAt\":\"2026-12-08T21:08:14Z\",\"url\":\"https://github.com/notsourab/agentWatch/pull/21\"}]\n",
       "stderr": ""
     },
     {

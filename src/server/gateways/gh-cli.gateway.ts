@@ -80,6 +80,8 @@ export class GhCliGateway implements GitHubGateway {
       query.state,
       "--base",
       query.baseBranch,
+      "--search",
+      query.drafts === "exclude" ? "draft:false sort:updated-desc" : "sort:updated-desc",
       "--limit",
       String(query.limit),
       "--json",
