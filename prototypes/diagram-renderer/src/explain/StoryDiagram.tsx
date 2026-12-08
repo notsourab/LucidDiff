@@ -3,6 +3,7 @@
 // the engine owns layout, edges in UML/state notation, change marks, the camera and the evidence panel.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import ELK from 'elkjs/lib/elk.bundled.js';
+import type { ElkNode } from 'elkjs/lib/elk-api';
 import type { EdgeStyle, StoryBlock, StoryEdge, StoryNode } from './pr28-forms';
 import { link } from './pr28';
 import { useTimeline, win, lerp } from './timeline';
@@ -58,12 +59,11 @@ function gridLayout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) => {
 async function layout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) => { w: number; h: number }, direction: string): Promise<Layout> {
   if (block.nodes.every((n) => n.cell)) return gridLayout(block, size);
   const elk = new ELK();
-  const leaf = (n: N) => { const s = size(n); return { id: n.id, width: s.w, height: s.h }; };
-  type ElkIn = { id: string; layoutOptions?: Record<string, string>; children?: ElkIn[]; width?: number; height?: number };
+  const leaf = (n: N): ElkNode => { const s = size(n); return { id: n.id, width: s.w, height: s.h }; };
   // Children keep authored order (ELK breaks cycles by it): a group sits where its first member is.
   const parentOf = (gid: string) => block.groups.find((g) => g.id === gid)?.parent;
-  const childrenOf = (container: string | undefined): ElkIn[] => {
-    const out: ElkIn[] = [], seen = new Set<string>();
+  const childrenOf = (container: string | undefined): ElkNode[] => {
+    const out: ElkNode[] = [], seen = new Set<string>();
     for (const n of block.nodes) {
       let g = n.group, top: string | undefined;
       while (g !== container && g !== undefined) { top = g; g = parentOf(g); }
@@ -73,11 +73,11 @@ async function layout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) =>
     }
     return out;
   };
-  const groupNode = (gid: string): ElkIn => ({
+  const groupNode = (gid: string): ElkNode => ({
     id: gid, layoutOptions: { 'elk.padding': '[top=34,left=18,bottom=18,right=18]' }, children: childrenOf(gid),
   });
   const reversed = (e: StoryEdge) => direction === 'DOWN' && REVERSED.includes(e.style);
-  const graph = {
+  const graph: ElkNode = {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered', 'elk.direction': direction, 'elk.edgeRouting': 'ORTHOGONAL',
@@ -94,11 +94,10 @@ async function layout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) =>
       labels: e.label ? [{ text: e.label, width: textW(e.label, 11) + 10, height: 16 }] : [],
     })),
   };
-  const res = (await elk.layout(graph)) as unknown as { width?: number; height?: number };
+  const res: ElkNode = await elk.layout(graph);
   const abs: Record<string, { x: number; y: number }> = { root: { x: 0, y: 0 } };
   const nodes: Layout['nodes'] = {}, groups: Layout['groups'] = {};
-  type ElkN = { id: string; x?: number; y?: number; width?: number; height?: number; children?: ElkN[] };
-  const walk = (n: ElkN, ox: number, oy: number) => {
+  const walk = (n: ElkNode, ox: number, oy: number) => {
     for (const c of n.children ?? []) {
       const x = ox + (c.x ?? 0), y = oy + (c.y ?? 0);
       abs[c.id] = { x, y };
@@ -107,10 +106,9 @@ async function layout<N extends StoryNode>(block: StoryBlock<N>, size: (n: N) =>
       walk(c, x, y);
     }
   };
-  walk(res as ElkN, 0, 0);
+  walk(res, 0, 0);
   const edges: Layout['edges'] = {};
-  type ElkE = { id: string; container?: string; sections?: { startPoint: { x: number; y: number }; endPoint: { x: number; y: number }; bendPoints?: { x: number; y: number }[] }[]; labels?: { x?: number; y?: number; width?: number; height?: number }[] };
-  for (const e of (res as { edges?: ElkE[] }).edges ?? []) {
+  for (const e of res.edges ?? []) {
     const o = abs[e.container ?? 'root'] ?? { x: 0, y: 0 };
     const s = e.sections?.[0];
     if (!s) continue;

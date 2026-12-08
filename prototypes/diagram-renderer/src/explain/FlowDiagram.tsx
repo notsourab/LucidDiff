@@ -2,6 +2,7 @@
 // if it really moved), then every element's look is a function of the current step and its progress.
 import { useEffect, useMemo, useState } from 'react';
 import ELK from 'elkjs/lib/elk.bundled.js';
+import type { ElkNode } from 'elkjs/lib/elk-api';
 import type { FlowBlock, FlowNode } from './pr28';
 import { link } from './pr28';
 import { useTimeline, win, lerp } from './timeline';
@@ -22,8 +23,8 @@ const textW = (s: string, px: number) => s.length * px * 0.56;
 async function layout(block: FlowBlock): Promise<Layout> {
   const elk = new ELK();
   const size = (n: FlowNode) => ({ width: Math.max(textW(n.label, 13), textW(n.sub, 11), textW(n.subBefore ?? '', 11)) + 34, height: 50 });
-  const leaf = (n: FlowNode) => ({ id: n.id, ...size(n) });
-  const graph = {
+  const leaf = (n: FlowNode): ElkNode => ({ id: n.id, ...size(n) });
+  const graph: ElkNode = {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL',
@@ -43,11 +44,10 @@ async function layout(block: FlowBlock): Promise<Layout> {
       labels: e.label ? [{ text: e.label, width: textW(e.label, 11) + 10, height: 16 }] : [],
     })),
   };
-  const res = (await elk.layout(graph)) as unknown as { width?: number; height?: number; edges?: unknown[]; children?: unknown[] };
+  const res: ElkNode = await elk.layout(graph);
   const abs: Record<string, { x: number; y: number }> = { root: { x: 0, y: 0 } };
   const nodes: Layout['nodes'] = {}, groups: Layout['groups'] = {};
-  type ElkN = { id: string; x?: number; y?: number; width?: number; height?: number; children?: ElkN[] };
-  const walk = (n: ElkN, ox: number, oy: number) => {
+  const walk = (n: ElkNode, ox: number, oy: number) => {
     for (const c of n.children ?? []) {
       const x = ox + (c.x ?? 0), y = oy + (c.y ?? 0);
       abs[c.id] = { x, y };
@@ -56,10 +56,9 @@ async function layout(block: FlowBlock): Promise<Layout> {
       walk(c, x, y);
     }
   };
-  walk(res as ElkN, 0, 0);
+  walk(res, 0, 0);
   const edges: Layout['edges'] = {};
-  type ElkE = { id: string; container?: string; sections?: { startPoint: { x: number; y: number }; endPoint: { x: number; y: number }; bendPoints?: { x: number; y: number }[] }[]; labels?: { x?: number; y?: number; width?: number; height?: number }[] };
-  for (const e of (res as { edges?: ElkE[] }).edges ?? []) {
+  for (const e of res.edges ?? []) {
     const o = abs[e.container ?? 'root'] ?? { x: 0, y: 0 };
     const s = e.sections?.[0];
     if (!s) continue;

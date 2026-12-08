@@ -74,7 +74,7 @@ The same PR #28, told by our own SVG renderers instead of a graph library. `spli
 - **Flow** (`FlowDiagram.tsx`): ELK lays out the union of before and after once, so boxes never jump. Seven narrated steps remove the old edges, change the browser service, then add the routes, the server-only service, the repository and MongoDB, and the mock-extraction script. The last step sends a request dot along the new path. The camera follows the narration: each step frames what it talks about plus its on-screen neighbours, and the last step pulls back to the whole picture. Untick *Follow narration* to keep the full view.
 - **Sequence** (`SequenceDiagram.tsx`): "What happens when a Teammate clicks Process records?" The 7 before messages play, then the lanes morph in three beats (removed lanes fade out, the kept lanes slide, new lanes fade in), then the 11 after messages play.
 - Both are a pure function of (step, progress) from `timeline.ts`, so Play, the scrubber and ◀ ▶ show the same frames. Click any node or message for its evidence: file and line at the pinned commit.
-- The content (`pr28.ts`) is what the builder agent would write: one question per form, captions, and a source for every element. Traced by hand from merge `1bd18dbe` and its first parent `8e04d92`.
+- The content (`pr28.ts`) is what the builder agent would write: one question per form, captions, and a source for every node and message. Traced by hand from merge `1bd18dbe` and its first parent `8e04d92`.
 
 Known gaps: the full flow view is small in a narrow pane (it is a 7-layer strip); long message labels can run past their arrow; there is no reduced-motion setting yet.
 
@@ -103,7 +103,8 @@ Known gaps: the full flow view is small in a narrow pane (it is a 7-layer strip)
 | Activity (UML) | #247 smoke test gates the prod promotion | what runs, in what order, and where it can fail | swim lanes (CI, smoke job, person), actions, decision diamonds, initial and final nodes, a fail end |
 | Decision table | #263 unrecognised gender codes kept out of the survival model | which inputs now give a different result | rows of inputs, Before and After columns; changed rows show the old outcome struck through and the new one in green |
 
-- Facts are in `pr-more.ts`, traced by hand from each PR's base and merge commits, every element and row with file and line (`Source.rev` pins the commit).
+- Facts are in `pr-more.ts`, traced by hand from each PR's base and merge commits, every node and table row with file and line (`Source.rev` pins the commit).
 - **Finding: spatial forms need authored placement.** ELK's layered layout drew the deployment and activity diagrams as long, unreadable strips (worse with DOWN). `StoryDiagram` now has a grid mode: when every node has a `cell`, nodes sit centred in grid cells, groups wrap their members and edges are straight border-to-border lines. The builder agent would write cells for these forms; class, state and architecture still use ELK.
 - The decision table is plain HTML, not SVG: the After column fills in step by step, focus dims the other rows, and clicking a row opens its evidence.
+- Relations (class relationships, state transitions, links, activity flows) carry no sources and can't be clicked; only nodes, sequence messages and table rows open evidence. A production Explanation needs sources on relations too.
 - Known gaps: grid edges are straight lines, so a link can cross a box when cells are not chosen with care; lane labels in the activity diagram are fixed-width.

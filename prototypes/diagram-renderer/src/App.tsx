@@ -18,6 +18,8 @@ const VARIANTS: Record<string, { name: string; C: (p: RendererProps) => React.Re
 };
 const KEYS = Object.keys(VARIANTS);
 
+declare global { interface Window { __benchMarkdown?: string } }
+
 interface Result extends Stats { variant: string; scale: number; test: string }
 
 const params = new URLSearchParams(location.search);
@@ -64,10 +66,12 @@ export default function App() {
     });
   }, [scenario, map]);
 
-  const ctx = (): TestCtx => ({
+  // The scenario is passed in: run() keeps the closure of the render it started in, where `scenario` is stale.
+  const ctx = (sc: 'map' | 'nb'): TestCtx => ({
+    // SAFETY: run() starts from a button or autorun after the renderer has mounted and set the ref.
     handle: handle.current!,
     areaCount: map.areas.length,
-    bounds: scenario === 'map' ? map.bounds : nb.bounds,
+    bounds: sc === 'map' ? map.bounds : nb.bounds,
     mapWith: (areas) => mapGraph(map, new Set(map.dirs.filter((d) => areas === 'all' || (areas !== 'none' && areas.some((i) => map.areas[i] === d.area))).map((d) => d.id))),
     nbAt: (x) => neighbourhoodGraph(nb, x),
   });
@@ -88,7 +92,7 @@ export default function App() {
         for (const test of TESTS.filter((x) => x.scenario === sc)) {
           setRunning(`${v} · ${test.label}`);
           const pre = await idleFrame(20);
-          const s = await runTest(test, ctx());
+          const s = await runTest(test, ctx(sc));
           const post = await idleFrame(20);
           const idle = Math.max(pre, post);
           if (!s.invalid && idle > base * 1.4 + 1) { s.invalid = `page throttled (idle ${idle.toFixed(0)} ms vs ${base.toFixed(0)} ms)`; s.pass = false; }
@@ -100,7 +104,7 @@ export default function App() {
     }
     setRunning(null);
     handle.current?.setGraph(graphRef.current);
-    (window as unknown as { __benchMarkdown: string }).__benchMarkdown = toMarkdown(collected);
+    window.__benchMarkdown = toMarkdown(collected);
   }
 
   // ?autorun=1: run everything once on load (for unattended runs; read window.__benchMarkdown).

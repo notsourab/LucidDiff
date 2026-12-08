@@ -23,6 +23,8 @@ export default function CytoscapeRenderer({ initial, onNodeClick, ref }: Rendere
     const c = cytoscape({
       container: el.current, elements: elements(initial), layout: { name: 'preset' },
       minZoom: 0.005, maxZoom: 40, autoungrabify: true, boxSelectionEnabled: false,
+      // SAFETY: `'data(opacity)' as never` below: Cytoscape accepts a data mapper for opacity at runtime
+      // (documented in its style guide), but its typings only allow a number there.
       style: [
         { selector: 'node', style: { shape: 'round-rectangle', width: 'data(w)', height: 'data(h)', 'background-color': 'data(color)', opacity: 'data(opacity)' as never, label: 'data(label)', color: '#fff', 'font-size': 11, 'text-valign': 'center', 'text-halign': 'center', 'min-zoomed-font-size': 6 } },
         { selector: 'node.dir', style: { 'border-width': 2, 'border-style': 'dashed', 'border-color': '#fff' } },

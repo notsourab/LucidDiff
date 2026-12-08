@@ -13,8 +13,7 @@ export function PrototypeSwitcher({ variants, current, onChange, disabled }: Pro
   const go = (d: number) => !disabled && onChange(variants[(i + d + variants.length) % variants.length].key);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('input, textarea, [contenteditable]')) return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
       if (e.key === 'ArrowLeft') go(-1);
       if (e.key === 'ArrowRight') go(1);
     };
