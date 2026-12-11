@@ -1,0 +1,36 @@
+{
+  "name": "agentwatch",
+  "version": "0.1.0",
+  "description": "Local-first visual Explanations of agent-written pull requests",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "agentwatch": "dist/server/cli.js"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "start": "node dist/server/cli.js",
+    "dev:client": "vite",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "pino": "^10.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
