@@ -1,5 +1,7 @@
 # Sigma.js draws the Codebase map; Explanations draw classic diagram forms in our own animated SVG
 
+**Superseded in part by [ADR 0004](0004-simple-animated-slides-no-whole-codebase-plot.md):** the Sigma.js Codebase map and its 60 fps target are dropped. The choice of our own animated SVG for Explanation diagrams still stands.
+
 agentWatch draws two different things, and each gets a different renderer.
 
 - **The Codebase map uses Sigma.js (WebGL).** It is the only one of the three renderers we measured that held 60 fps on a map at PathwaysAI's scale and at twice that scale.

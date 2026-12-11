@@ -81,7 +81,7 @@ A change proposed in a PR's discussion that has not been committed. Explanations
 _Avoid_: Proposed change, pending change
 
 **Codebase map**:
-The architecture of a Watched repo's Base branch, browsable without choosing a PR. Each merged PR's after-state becomes part of it.
+The architecture of a Watched repo's Base branch, browsable without choosing a PR. Each merged PR's after-state becomes part of it. It is shown only as a focused view of the architecture or of one piece of app behaviour, never as a single plot of the whole codebase.
 _Avoid_: Wiki, docs, onboarding
 
 **Watched repo**:
