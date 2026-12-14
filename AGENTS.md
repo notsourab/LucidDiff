@@ -1,9 +1,6 @@
 # agentWatch
 
-A team app combining the two projects in this directory:
-
-- `CodeBoarding/`: git submodule of the upstream CodeBoarding analysis engine (architecture maps of a codebase).
-- `dotwatcher-kanban/`: Next.js board UI and data contract for watching agent tasks.
+A local TypeScript app for understanding agent-written PRs. The React viewer lives in `src/client/` and the local API in `src/server/`. The CodeBoarding submodule is reference material only.
 
 ## Agent skills
 
