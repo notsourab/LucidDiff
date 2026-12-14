@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import type { Revision, Risk } from "../../shared/explanation.js";
 import type { PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
+import type { MapBuildInput } from "../services/codebase-maps.service.js";
 import type { BuilderSettings } from "../repositories/builder-settings.repository.js";
 
 export interface BuildInput {
@@ -18,6 +19,7 @@ export interface BuildInput {
 
 export interface BuilderGateway {
   build(input: BuildInput, settings: BuilderSettings): Promise<unknown>;
+  buildMap?(input: MapBuildInput, settings: BuilderSettings): Promise<unknown>;
   challenge?(input: ChallengeInput, settings: BuilderSettings): Promise<unknown>;
 }
 
@@ -44,8 +46,11 @@ export class CommandBuilderGateway implements BuilderGateway {
     return this.readResult(input, settings, "Challenge verdict");
   }
 
+  async buildMap(input: MapBuildInput, settings: BuilderSettings): Promise<unknown> {
+    return this.readResult(input, settings, "Codebase map");
+  }
 
-  private async readResult(input: BuildInput | ChallengeInput, settings: BuilderSettings, result: string): Promise<unknown> {
+  private async readResult(input: BuildInput | ChallengeInput | MapBuildInput, settings: BuilderSettings, result: string): Promise<unknown> {
     const [command, ...args] = settings.command;
     if (!command) throw new Error("Choose a builder command in Settings before starting a Build.");
     const { worktreePath, signal, ...context } = input;

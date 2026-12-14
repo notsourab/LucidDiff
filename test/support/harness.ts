@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startServer, type RunningServer } from "../../src/server/app.js";
 import type { BuilderGateway } from "../../src/server/gateways/builder.gateway.js";
+import type { MapGitHubGateway } from "../../src/server/gateways/map-github.gateway.js";
 import type { GitHubGateway } from "../../src/server/gateways/github.gateway.js";
 import { FakeGitHub } from "./fake-github.js";
 
@@ -33,12 +34,13 @@ const dataDirs: string[] = [];
 
 /** Starts agentWatch on a free port against a fake GitHub and a fresh data directory. */
 export async function startAgentWatch(
-  options: { github?: GitHubGateway; builder?: BuilderGateway; dataDir?: string; clientDir?: string } = {},
+  options: { github?: GitHubGateway; mapGitHub?: MapGitHubGateway; builder?: BuilderGateway; dataDir?: string; clientDir?: string } = {},
 ): Promise<TestAgentWatch> {
   const dataDir = options.dataDir ?? (await freshDataDir());
   const github = options.github ?? new FakeGitHub();
   const server = await startServer({
     github,
+    ...(options.mapGitHub ? { mapGitHub: options.mapGitHub } : {}),
     ...(options.builder ? { builder: options.builder } : {}),
     dataDir,
     port: 0,
