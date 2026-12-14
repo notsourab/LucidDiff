@@ -1,3 +1,5 @@
+import { SPECIALIZED_DIAGRAMS_PROCEDURE } from "./specialized-diagrams.js";
+
 export const CHANGE_DIAGRAMS_PROCEDURE = `
 When the input includes a Codebase map, derive the changed neighbourhood of the application-code Block from
 that map plus the committed PR. Do not build a second map. The Block's optional "diagrams" field is an array.
@@ -23,4 +25,4 @@ Use the map's component and relation kinds. A relation ID for claimIdsByElement 
 [sourceId,targetId,kind]. Associate each directly visible change with a claim in the same Block. Keep the original map
 IDs and names. A stable component's changed code is an update. A moved component is a removal plus an addition.
 One patch applies across all slides. Put each change on the most specific slide that shows it; the app-level slide
-automatically marks affected services from their detail changes. When the input has no map use the prose Block.`;
+automatically marks affected services from their detail changes. When the input has no map use the prose Block.` + SPECIALIZED_DIAGRAMS_PROCEDURE;
