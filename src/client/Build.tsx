@@ -3,7 +3,7 @@ import { call, type WatchedRepo } from "./api.ts";
 
 type Estimate = { headSha: string; changedFiles: number; changedLines: number; estimatedTokens: number; skip: boolean };
 type Progress = { id: string; state: string; error?: string };
-type Settings = { command: string[]; clonePaths: Record<string, string> };
+type Settings = { challengeModel: string; command: string[]; clonePaths: Record<string, string> };
 const route = "/api/settings/builder";
 
 export function Build({ path, reload }: { path: string; reload: () => void }) {
@@ -116,6 +116,14 @@ export function BuilderSettings({ repos }: { repos: WatchedRepo[] }) {
               value={command}
               onChange={(e) => setCommand(e.target.value)}
               placeholder="/absolute/path/to/builder"
+            />
+          </label>
+          <label>
+            Challenge model
+            <input
+              required
+              value={settings.challengeModel}
+              onChange={(event) => edit({ ...settings, challengeModel: event.target.value })}
             />
           </label>
           {repos.map(({ repo }) => (

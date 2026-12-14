@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import type { Revision } from "../../shared/explanation.js";
+import type { Revision, Risk } from "../../shared/explanation.js";
 import type { PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
 import type { BuilderSettings } from "../repositories/builder-settings.repository.js";
@@ -18,6 +18,17 @@ export interface BuildInput {
 
 export interface BuilderGateway {
   build(input: BuildInput, settings: BuilderSettings): Promise<unknown>;
+  challenge?(input: ChallengeInput, settings: BuilderSettings): Promise<unknown>;
+}
+
+export interface ChallengeInput {
+  procedure: string;
+  repository: string;
+  pullRequest: { number: number; headSha: string };
+  risk: Risk;
+  model: string;
+  worktreePath: string;
+  signal: AbortSignal;
 }
 
 const MAX_OUTPUT = 8 * 1024 * 1024;
@@ -26,6 +37,15 @@ const TIMEOUT = 30 * 60 * 1000;
 /** Runs a selected local executable directly. The procedure and context are its standard input. */
 export class CommandBuilderGateway implements BuilderGateway {
   async build(input: BuildInput, settings: BuilderSettings): Promise<unknown> {
+    return this.readResult(input, settings, "Revision");
+  }
+
+  async challenge(input: ChallengeInput, settings: BuilderSettings): Promise<unknown> {
+    return this.readResult(input, settings, "Challenge verdict");
+  }
+
+
+  private async readResult(input: BuildInput | ChallengeInput, settings: BuilderSettings, result: string): Promise<unknown> {
     const [command, ...args] = settings.command;
     if (!command) throw new Error("Choose a builder command in Settings before starting a Build.");
     const { worktreePath, signal, ...context } = input;
@@ -33,7 +53,7 @@ export class CommandBuilderGateway implements BuilderGateway {
     try {
       return JSON.parse(output);
     } catch {
-      throw new Error("The builder did not return a JSON Revision.");
+      throw new Error(`The builder did not return a JSON ${result}.`);
     }
   }
 }

@@ -7,22 +7,26 @@ import { hasErrorCode } from "../lib/errors.js";
 export interface BuilderSettings {
   command: string[];
   clonePaths: Record<string, string>;
+  challengeModel: string;
 }
+
+const DEFAULT_CHALLENGE_MODEL = "sonnet";
 
 export function parseBuilderSettings(value: unknown): BuilderSettings | undefined {
   if (!isRecord(value)) return undefined;
-  const { command, clonePaths } = value;
+  const { command, clonePaths, challengeModel = DEFAULT_CHALLENGE_MODEL } = value;
   if (!Array.isArray(command) || !command.every((arg) => typeof arg === "string" && !arg.includes("\0"))) {
     return undefined;
   }
   if (command.length > 0 && !command[0].trim()) return undefined;
   if (!isRecord(clonePaths)) return undefined;
+  if (typeof challengeModel !== "string" || !challengeModel.trim() || challengeModel.includes("\0")) return undefined;
   const paths: [string, string][] = [];
   for (const [repo, path] of Object.entries(clonePaths)) {
     if (!isRepositoryId(repo) || typeof path !== "string" || !isAbsolute(path) || path.includes("\0")) return undefined;
     paths.push([repo.toLowerCase(), path]);
   }
-  return { command, clonePaths: Object.fromEntries(paths) };
+  return { command, clonePaths: Object.fromEntries(paths), challengeModel: challengeModel.trim() };
 }
 
 export class FileBuilderSettingsRepository {
@@ -39,7 +43,7 @@ export class FileBuilderSettingsRepository {
       if (!settings) throw new Error("Unexpected settings format.");
       return settings;
     } catch (error) {
-      if (hasErrorCode(error, "ENOENT")) return { command: [], clonePaths: {} };
+      if (hasErrorCode(error, "ENOENT")) return { command: [], clonePaths: {}, challengeModel: DEFAULT_CHALLENGE_MODEL };
       throw new Error("agentWatch could not read its builder settings.", { cause: error });
     }
   }

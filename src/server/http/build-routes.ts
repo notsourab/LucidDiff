@@ -25,7 +25,7 @@ export function registerBuildRoutes(
     .on("PUT", "/api/settings/builder", async (request) => {
       const value = parseBuilderSettings(await request.json());
       if (!value) {
-        throw new ApiError(400, "invalid-builder-settings", "Provide a command array and absolute clone paths by repo.");
+        throw new ApiError(400, "invalid-builder-settings", "Provide a command array, absolute clone paths by repo and a Challenge model.");
       }
       try {
         await settings.save(value);

@@ -94,10 +94,12 @@ it("discards a Revision when its PR evidence fails the Check", async () => {
   const { app, headSha } = await setup({
     async build(input) {
       const revision = cannedRevision(input);
+      revision.risks = [{ ...revision.delivered[0]!, id: "risk", severity: "high", challenged: false }];
       revision.delivered[0]!.references[0]!.startLine = 3;
       revision.delivered[0]!.references[0]!.endLine = 3;
       return revision;
     },
+    async challenge() { throw new Error("A failed Check must stop the Challenge."); },
   });
   const start = await app.post(`${PR}/build`, { headSha });
   await vi.waitFor(async () => expect((await app.get(`${PR}/build/${start.body.id}`)).body).toMatchObject({
@@ -121,6 +123,40 @@ it("reports a clear builder failure and rejects an estimate for an older head", 
     error: "The builder timed out.",
   }));
   expect((await app.get(`${PR}/explanation`)).body.explanation).toBeNull();
+});
+
+it("drops refuted high-severity Risks and marks only surviving high-severity Risks as Challenged", async () => {
+  const { app, clone, headSha } = await setup({
+    async build(input) {
+      const revision = cannedRevision(input);
+      const references = revision.delivered[0]!.references;
+      revision.risks = [
+        { id: "refuted", text: "Page size could be zero.", references, severity: "high", challenged: false },
+        { id: "survivor", text: "Larger pages may exceed a request deadline.", references, severity: "high", challenged: false },
+        { id: "low", text: "Larger pages occupy more space.", references, severity: "low", challenged: true },
+      ];
+      return revision;
+    },
+    async challenge(input) {
+      if (input.model !== "local-sonnet" || !input.procedure.includes("committed code alone")
+        || input.risk.severity !== "high" || await git(input.worktreePath, "rev-parse", "HEAD") !== input.pullRequest.headSha) {
+        throw new Error("Challenge received the wrong model, Risk or checkout.");
+      }
+      return { refuted: input.risk.id === "refuted" };
+    },
+  });
+  expect(await app.get(BUILDER_SETTINGS)).toMatchObject({ status: 200, body: { challengeModel: "sonnet" } });
+  expect(await app.put(BUILDER_SETTINGS, {
+    command: ["fake-builder"], clonePaths: { "acme/pathways": clone }, challengeModel: "local-sonnet",
+  })).toMatchObject({ status: 200, body: { challengeModel: "local-sonnet" } });
+  const start = await app.post(`${PR}/build`, { headSha });
+  await vi.waitFor(async () => expect((await app.get(`${PR}/build/${start.body.id}`)).body.state).toBe("complete"));
+  const opened = await app.get(`${PR}/explanation`);
+  expect(opened.status).toBe(200);
+  expect(opened.body.explanation.revisions[0].risks).toMatchObject([
+    { id: "survivor", challenged: true },
+    { id: "low", challenged: false },
+  ]);
 });
 
 function cannedRevision(input: BuildInput): Revision {
