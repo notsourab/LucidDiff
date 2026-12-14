@@ -37,6 +37,6 @@ Each draft targets the preceding branch so reviewers see just its changes. Start
 
 Run `npm run typecheck`, `npm test` and `npm run demo -- --smoke`. The HTTP suite uses controlled fixtures. The demo exercises real temporary Git commits, Build polling, citation checks, map updates and promotion discovery.
 
-Both signed-in CLI presets produced Checked Revisions on synthetic input. Real GitHub listing and estimation were exercised separately. The [private-repository preset check](builder-presets.md#verify-with-a-real-pr) is still pending authorization to send the selected context to both providers.
+Both signed-in CLI presets produced Checked Revisions on the same private PathwaysAI PR. The [manual run](builder-presets.md#validation-results) also exercised citation loading, duplicate prevention and the configured Challenge models.
 
 The [seeded trials](../evaluation/README.md) include intentionally wrong claims. Human reviewers have yet to run the comparison, so there is no measured improvement in catch rates.

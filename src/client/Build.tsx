@@ -22,14 +22,22 @@ type Settings = {
 };
 const route = "/api/settings/builder";
 
-export function Build({ path, reload }: { path: string; reload: () => void }) {
+export function Build({
+  path,
+  reload,
+  notice,
+}: {
+  path: string;
+  reload: (message: string, revision?: number) => void;
+  notice: string;
+}) {
   const reopen = useContext(ReopenSession);
-  function finished({ importId, revision }: Partial<SessionRevision>) {
+  function finished({ importId, revision }: Partial<SessionRevision>, skipped: boolean) {
     if (importId && revision) reopen({ importId, revision });
-    else reload();
+    else reload(skipped ? "Already explained at this commit." : "Build complete.", revision);
   }
   const [estimate, setEstimate] = useState<Estimate>();
-  const [status, update] = useState("");
+  const [status, update] = useState(notice);
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const mounted = useRef(false);
@@ -49,7 +57,7 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
         const size = await call<Estimate>("GET", path + "/build-estimate" + (fullRebuild ? "?full=true" : ""));
         if (!size.skip) setEstimate({ ...size, fullRebuild });
         update(size.skip ? "Already explained at this commit." : "");
-        if (size.skip) finished(size);
+        if (size.skip) finished(size, true);
         return;
       }
       let progress = await call<Progress>("POST", path + "/build", {
@@ -60,7 +68,7 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
         if (progress.state === "failed") throw new Error(progress.error ?? "Build failed.");
         if (["complete", "skipped"].includes(progress.state)) {
           update(progress.state === "complete" ? "Build complete." : "Already explained at this commit.");
-          finished(progress);
+          finished(progress, progress.state === "skipped");
           break;
         }
         update("Build · " + progress.state + "…");

@@ -32,6 +32,7 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
   const [feature, openFeature] = useState<Feature>();
   const [selected, select] = useState<number>();
   const [generation, reload] = useState(0);
+  const [notice, setNotice] = useState("");
   const [data, read] = useState<Reading>();
   const [error, fail] = useState("");
   useEffect(() => {
@@ -90,8 +91,11 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
       {data && (
         <Build
           path={path}
-          reload={() => {
-            select(undefined);
+          notice={notice}
+          reload={(message, number) => {
+            read(undefined);
+            select(number);
+            setNotice(message);
             reload((n) => n + 1);
             onBuilt();
           }}
@@ -99,10 +103,10 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
       )}
       {error && (
         <p role="alert" className="error">
-          {error}
+          {error} <button onClick={() => reload((n) => n + 1)}>Retry opening</button>
         </p>
       )}
-      {!error && !data && <p role="status">Opening Explanation…</p>}
+      {!error && !data && <p role="status">{notice && notice + " "}Opening Explanation…</p>}
       {data?.check && !data.check.passed && (
         <div className="error" role="alert">
           <strong>This Revision failed its Check.</strong>
