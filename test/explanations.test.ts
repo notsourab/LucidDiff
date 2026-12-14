@@ -71,3 +71,110 @@ describe("Reading a PR's Explanation", () => {
     });
   });
 });
+
+describe("Checking an Explanation", () => {
+  test("checks each Revision and computes Coverage from passing Claims and GitHub's changed files", async () => {
+    const app = await startWithSample();
+    const check = await app.post(`${path}/explanation/check`, sample);
+
+    expect(check.status).toBe(200);
+    expect(check.body).toMatchObject({
+      passed: true,
+      checks: [{
+        revision: 1,
+        passed: true,
+        coverage: { coveredFiles: ["src/learners/search.ts"], ratio: 0.5 },
+        claims: expect.arrayContaining([{ id: "unknown-cohort-answer", passed: true, reasons: [] }]),
+      }],
+    });
+  });
+
+  test("reports a missing file, an invalid line range, and a foreign commit for the individual Claims", async () => {
+    const app = await startWithSample();
+    const document = structuredClone(sample);
+    const revision = document.revisions[0]!;
+    const delivered = revision.delivered[0]!.references[0]!;
+    const uncertainty = revision.uncertainty[0]!.references[0]!;
+    const risk = revision.risks[0]!.references[0]!;
+    delivered.file = "src/learners/does-not-exist.ts";
+    uncertainty.endLine = 80;
+    risk.commit = "c".repeat(40);
+
+    const check = await app.post(`${path}/explanation/check`, document);
+
+    expect(check.status).toBe(200);
+    expect(check.body).toMatchObject({
+      passed: false,
+      checks: [{
+        passed: false,
+        claims: expect.arrayContaining([
+          { id: "search-filter", passed: false, reasons: [expect.stringContaining("does not exist")] },
+          { id: "cohort-format", passed: false, reasons: [expect.stringContaining("Line range")] },
+          { id: "unexpected-id", passed: false, reasons: [expect.stringContaining("not part of this PR")] },
+          { id: "default-search", passed: true, reasons: [] },
+        ]),
+      }],
+    });
+  });
+
+  test("rejects a tampered Revision commit and an Explanation addressed to a different PR", async () => {
+    const document = structuredClone(sample);
+    document.revisions[0]!.commit = "d".repeat(40);
+    const app = await startWithSample(document);
+
+    expect(await app.get(`${path}/explanation`)).toMatchObject({
+      status: 200, body: {
+        explanation: null, coverage: null,
+        check: { passed: false, problems: [expect.stringContaining("is not part of this PR")] },
+      },
+    });
+    expect(await app.post(`${path}/explanation/check`, { ...sample, pullRequest: 95 })).toMatchObject({
+      status: 422, body: { error: { code: "explanation-pr-mismatch" } },
+    });
+  });
+
+  test("counts a changed file only when at least one entire Claim passes, including Quiz answers", async () => {
+    const app = await startWithSample();
+    const document = structuredClone(sample);
+    const revision = document.revisions[0]!;
+    const answer = revision.quiz[0]!.explanation;
+    answer.references = [{
+      file: "test/learners/search.test.ts", commit: revision.commit, startLine: 2, endLine: 4,
+    }];
+    const check = await app.post(`${path}/explanation/check`, document);
+    expect(check.body.checks[0].coverage.ratio).toBe(1);
+
+    answer.references.push({
+      file: "test/learners/search.test.ts", commit: revision.commit, startLine: 5, endLine: 6,
+    });
+    const failedQuiz = await app.post(`${path}/explanation/check`, document);
+    expect(failedQuiz.body).toMatchObject({
+      passed: false,
+      checks: [{ coverage: { ratio: 0.5 }, claims: expect.arrayContaining([
+        { id: "unknown-cohort-answer", passed: false, reasons: [expect.stringContaining("Line range")] },
+      ]) }],
+    });
+  });
+
+  test("accepts prior commit citations, and excludes later commits from an earlier Revision", async () => {
+    const app = await startWithSample();
+    const document = structuredClone(sample);
+    const earlier = "a123456789012345678901234567890123456789";
+    const revision = document.revisions[0]!;
+    const reference = revision.delivered[0]!.references[0]!;
+    reference.commit = earlier;
+
+    expect(await app.post(`${path}/explanation/check`, document)).toMatchObject({
+      body: { passed: true },
+    });
+
+    document.revisions.unshift({ ...structuredClone(revision), commit: earlier });
+    revision.number = 2;
+    expect(await app.post(`${path}/explanation/check`, document)).toMatchObject({
+      body: { passed: false, checks: [
+        { revision: 1, passed: false, coverage: { ratio: 1 } },
+        { revision: 2, passed: true, coverage: { ratio: 0.5 } },
+      ] },
+    });
+  });
+});
