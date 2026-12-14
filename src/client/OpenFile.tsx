@@ -138,7 +138,7 @@ export function OpenFile({
             ))}
             {check?.passed && preview.importId && (
               <VisualExplanation
-                key={revision.number}
+                key={`diagram-${revision.number}`}
                 revision={revision}
                 check={check}
                 repo={file.repository}

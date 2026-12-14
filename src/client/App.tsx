@@ -145,18 +145,31 @@ export function App() {
 }
 
 function Shell({ header, children }: { header?: ReactNode; children: ReactNode }) {
+  const [menu, setMenu] = useState(false);
   return (
     <>
       <header className="top">
         <h1>
           <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="#11675f" />
+            <rect width="32" height="32" rx="9" fill="var(--accent)" />
             <path d="M4 16Q16 0 28 16Q16 32 4 16Z" fill="none" stroke="white" strokeWidth="2" />
-            <circle cx="16" cy="16" r="4" fill="#adf4d0" />
+            <circle cx="16" cy="16" r="4" fill="#c4fff2" />
           </svg>
           agentWatch {demo && <span className="demo-badge">Offline demo</span>}
         </h1>
-        <div className="top-actions">{header}</div>
+        {header && (
+          <button
+            className="workspace-menu"
+            aria-expanded={menu}
+            aria-controls="workspace-actions"
+            onClick={() => setMenu(!menu)}
+          >
+            Workspace {menu ? "−" : "+"}
+          </button>
+        )}
+        <div className="top-actions" id="workspace-actions" data-open={menu}>
+          {header}
+        </div>
       </header>
       <main>{children}</main>
     </>
@@ -185,6 +198,7 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
   }, [repo, state]);
 
   const [selected, select] = useState<number | null>(initial ?? (demo && state === "open" ? 104 : null));
+  const [focus, setFocus] = useState(false);
   const [query, search] = useState("");
   const items = list.kind === "loaded" ? list.value : [];
   const visible = items.filter((pr) =>
@@ -192,11 +206,11 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
   );
   const active = items.find((pr) => pr.number === selected);
   return (
-    <div className={active ? "workspace reading" : "workspace"}>
-      <aside aria-label="Pull requests">
+    <div className={active ? "workspace reading" : "workspace"} data-focus={!!active && focus}>
+      <aside id="pr-list" aria-label="Pull requests">
         <div className="list-heading">
           <h2>Pull requests</h2>
-          <code>→ {baseBranch}</code>
+          <code>into {baseBranch}</code>
         </div>
         <div role="group" aria-label="PR status" className="tabs">
           {TABS.map((tab) => (
@@ -244,24 +258,17 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
                 }}
               >
                 <span className="meta">
-                  <b>#{pr.number}</b> · {pr.author}
+                  <b>#{pr.number}</b> by {pr.author}
                 </span>
                 <strong>{pr.title}</strong>
-                <span className="meta">
-                  {pr.mixedPurpose && <b className="stale">Mixed purpose · </b>}
-                  {pr.promotion ? (
-                    "Promotion"
-                  ) : pr.explanation.revision ? (
-                    <>
-                      Revision {pr.explanation.revision} · <code>{pr.explanation.commit?.slice(0, 7)}</code>
-                      {pr.explanation.newerCommits && (
-                        <strong className="stale"> · Newer commits since this Revision</strong>
-                      )}
-                    </>
-                  ) : (
-                    "Not yet explained"
-                  )}
-                </span>
+                {pr.mixedPurpose && <small className="stale">Mixed purpose</small>}
+                {pr.promotion ? (
+                  <small>Promotion</small>
+                ) : !pr.explanation.revision ? (
+                  <small>Not yet explained</small>
+                ) : (
+                  pr.explanation.newerCommits && <small className="stale">Newer commits available</small>
+                )}
               </button>
             </li>
           ))}
@@ -269,16 +276,35 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
       </aside>
       {active ? (
         <article key={active.number}>
-          <button className="mobile-back" onClick={() => select(null)}>
-            ← Pull requests
-          </button>
-          <div className="list-heading">
-            <span className="meta">
-              #{active.number} · {active.author} · {active.mergedAt ? "Merged" : "Updated"}{" "}
-              {when(active.mergedAt ?? active.updatedAt)}
+          <div className="reading-bar">
+            <button className="mobile-back" onClick={() => select(null)}>
+              ← Pull requests
+            </button>
+            <button
+              className="focus-toggle"
+              aria-expanded={!focus}
+              aria-controls="pr-list"
+              onClick={() => setFocus(!focus)}
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <rect x="2" y="3" width="16" height="14" rx="2" />
+                <path d="M8 3v14" />
+              </svg>
+              {focus ? "Show PR list" : "Hide PR list"}
+            </button>
+            <span title={when(active.mergedAt ?? active.updatedAt)}>
+              #{active.number} by {active.author}
             </span>
             <a href={active.url} target="_blank" rel="noreferrer">
-              Open on GitHub ↗
+              GitHub ↗
             </a>
           </div>
           <h2>{active.title}</h2>

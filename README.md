@@ -14,9 +14,11 @@ npm run demo
 Open the printed loopback URL. The demo creates a temporary Git repository and uses synthetic GitHub and Builder responses. No login or model subscription is required. GitHub links in the demo are illustrative.
 
 1. Open **#104**, choose **Side by side** to compare the database sizes. Select the resource to inspect its evidence.
-2. Choose **Full rebuild** and **Start Build** to create a second Revision. Compare it with the first. The synthetic Builder is deterministic.
+2. Expand **Revision 1** below the review notes. Choose **Full rebuild** and **Start Build** to create a second Revision. Compare it with the first. The synthetic Builder is deterministic.
 3. Open **#103** and follow the promotion to **#101**. Use the left and right arrows to follow the six-step visual explanation, inspect the cache Risk and try the Quiz.
-4. Explore the **Codebase map**. Save an Explanation and drop the JSON back into the browser to recheck it.
+4. Expand **Change details** to compare the request with the delivered changes. Use **Save file** under the revision controls and drop the JSON back into the browser to recheck it.
+
+Use **Hide PR list** to focus on one review. On phones, **Workspace** opens repository controls, settings and the codebase map.
 
 Ctrl+C stops the demo and removes its temporary checkout. For a noninteractive check, run `npm run demo -- --smoke`.
 

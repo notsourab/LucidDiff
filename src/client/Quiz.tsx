@@ -7,7 +7,10 @@ export function Quiz({ items, evidence }: { items: QuizQuestion[]; evidence: (cl
   return (
     <details className="quiz">
       <summary>
-        Quiz · {items.length} {items.length === 1 ? "question" : "questions"}
+        Quiz{" "}
+        <small>
+          {items.length} optional {items.length === 1 ? "question" : "questions"}
+        </small>
         {Object.keys(answers).length > 0 && <small> · {Object.keys(answers).length} answered</small>}
       </summary>
       <p className="meta">Optional. Your answers stay on this page and disappear when you leave.</p>

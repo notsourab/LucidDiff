@@ -92,6 +92,8 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
     if (isAbsent(action.change, p)) return p === "before" ? "This step did not exist" : "This step was removed";
     return edgeLabel(action, p);
   };
+  const start = frames.findIndex((frame) => frame.diagram === diagram);
+  const end = frames.findLastIndex((frame) => frame.diagram === diagram);
   const show = (p: Phase) => (
     <DiagramSlide
       slide={diagram}
@@ -112,10 +114,7 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
     >
       <div className="aw-deck">
         <div className="aw-deck__head">
-          <div className="aw-deck__location">
-            {title}
-            {title !== diagram.levelName && <span> / {diagram.levelName}</span>}
-          </div>
+          <h3 className="aw-diagram__question">{diagram.question}</h3>
           <div className="aw-deck__mode" role="group" aria-label="Diagram layout">
             <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
               Slideshow
@@ -124,7 +123,6 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
               Side by side
             </button>
           </div>
-          <h3 className="aw-diagram__question">{diagram.question}</h3>
         </div>
         <div
           className="aw-deck__stage"
@@ -136,11 +134,34 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
           {compare && show("after")}
         </div>
         <div className="aw-deck__footer">
-          <ul className="aw-diagram__legend" aria-label="Change marks">
-            <li data-mark="added">Added</li>
-            <li data-mark="removed">Removed</li>
-            <li data-mark="changed">Changed</li>
-          </ul>
+          <div className="aw-route" role="group" aria-label="Jump within this diagram">
+            <button type="button" onClick={() => move(start)} aria-current={index === start ? "step" : undefined}>
+              Before
+            </button>
+            <div className="aw-route__rail">
+              {end - start <= 8 ? (
+                frames.slice(start, end + 1).map((step, i) => {
+                  const label = step.action ? edgeLabel(step.action, step.phase) : i === 0 ? "Before" : "After";
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      aria-label={`Step ${start + i + 1}, ${label}`}
+                      title={label}
+                      aria-current={index === start + i ? "step" : undefined}
+                      data-complete={start + i < index}
+                      onClick={() => move(start + i)}
+                    />
+                  );
+                })
+              ) : (
+                <progress aria-label="Diagram progress" value={index - start + 1} max={end - start + 1} />
+              )}
+            </div>
+            <button type="button" onClick={() => move(end)} aria-current={index === end ? "step" : undefined}>
+              After
+            </button>
+          </div>
           <div className="aw-deck__nav">
             <button
               type="button"
@@ -169,10 +190,16 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
             </button>
           </div>
         </div>
-        <div className="aw-deck__track">
-          <div style={{ width: `${(100 * (index + 1)) / frames.length}%` }} />
-        </div>
       </div>
+      {!element && (
+        <div className="aw-figure-caption">
+          <span>
+            {title}
+            {title !== diagram.levelName && " / " + diagram.levelName}
+          </span>
+          <span>{diagram.fileOverview ? "Select a file" : "Select a component"} to inspect the code</span>
+        </div>
+      )}
       {element && (
         <section className="aw-diagram__detail" aria-label="Diagram evidence">
           <div className="list-heading">

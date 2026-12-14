@@ -39,8 +39,12 @@ const WIDTH = 945;
 const NODE_WIDTH = 208;
 const NODE_HEIGHT = 82;
 const COLUMN_GAP = 26;
-const ROW_GAP = 48;
+const ROW_GAP = 32;
 const COMPACT_HEIGHT = 64;
+const NARROW_HEIGHT = 104;
+function cardHeightFor(position: Position) {
+  return position.narrow ? NARROW_HEIGHT : position.compact ? COMPACT_HEIGHT : NODE_HEIGHT;
+}
 const COMPACT_GAP = 26;
 const MARGIN = 18;
 
@@ -48,18 +52,23 @@ interface Position {
   x: number;
   y: number;
   compact?: boolean;
+  narrow?: boolean;
 }
 
 export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, caption }: DiagramSlideProps) {
   const arrowId = useId();
   const viewport = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
+  const [mode, setMode] = useState<"wide" | "compact" | "narrow">("wide");
+  const compact = mode !== "wide";
+  const narrow = mode === "narrow";
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el || phase === "map" || slide.fileOverview) return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry)
-        setCompact(entry.contentRect.width < (slide.kind === "application-code" || slide.nodes.length > 2 ? 610 : 374));
+      if (!entry) return;
+      const threshold = slide.kind === "application-code" || slide.nodes.length > 2 ? 680 : 460;
+      const width = entry.contentRect.width;
+      setMode(width < 225 ? "narrow" : width < threshold ? "compact" : "wide");
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -71,19 +80,31 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
     const bounds = container.getBoundingClientRect();
     if (target.bottom > bounds.bottom || target.top < bounds.top)
       container.scrollTop += target.top - bounds.top - (bounds.height - target.height) / 2;
-  }, [focusEdge, compact]);
-  const { positions, labels, height } = layout(slide, compact);
+  }, [focusEdge, mode]);
+  const { positions, labels, height } = layout(slide, compact, narrow);
   const left =
     phase === "map"
       ? 0
       : Math.max(0, Math.min((WIDTH - NODE_WIDTH) / 2, ...[...positions.values()].map((p) => p.x)) - 32);
-  const width = WIDTH - 2 * left;
+  const width = WIDTH - 2 * left - (narrow ? 26 : 0);
   // Share coordinates, never the set of visible components or connections.
   const nodes = new Map(slide.nodes.filter((node) => !isAbsent(node.change, phase)).map((node) => [node.id, node]));
   const activeEdge =
     focusEdge && nodes.has(focusEdge.sourceId) && nodes.has(focusEdge.targetId) && !isAbsent(focusEdge.change, phase)
       ? focusEdge
       : undefined;
+  // Keep every node anchored across steps, but avoid unused margins in short diagrams.
+  const top =
+    !compact &&
+    slide.kind === "application-code" &&
+    phase !== "map" &&
+    !slide.edges.some((e) => {
+      const a = positions.get(e.sourceId),
+        b = positions.get(e.targetId);
+      return a && b && a.y === b.y && Math.abs(a.x - b.x) > 400;
+    })
+      ? 18
+      : 0;
   const phaseLabel = phase === "map" ? "Base branch" : phase === "before" ? "Before" : "After";
 
   return (
@@ -134,9 +155,10 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
           <svg
             className="aw-slide__drawing"
             data-focused={!!activeEdge}
+            data-short={!compact && height <= 360 && phase !== "map"}
             data-compact={compact}
             style={phase === "map" ? undefined : { maxWidth: width * (compact ? 0.94 : 1.18) }}
-            viewBox={`${left} 0 ${width} ${height}`}
+            viewBox={`${left} ${top} ${width} ${height - top}`}
             aria-label={`${phaseLabel} · ${FORM_LABELS[slide.kind]} of ${slide.levelName}`}
           >
             <defs>
@@ -261,25 +283,37 @@ function SlideNode({
         x={0}
         y={0}
         width={NODE_WIDTH}
-        height={position.compact ? COMPACT_HEIGHT : NODE_HEIGHT}
+        height={cardHeightFor(position)}
         rx={node.kind === "data-flow" ? 18 : 10}
       />
-      <g className="aw-slide__node-content">
-        <text className="aw-slide__type" x="13" y={position.compact ? 17 : 21}>
-          {TYPE_LABELS[node.kind]}
-        </text>
-        <text className="aw-slide__name" x="13" y={position.compact ? (names.length > 1 ? 37 : 43) : 46}>
-          {names.map((name, index) => (
-            <tspan key={index} x="13" dy={index * 16}>
-              {name}
-            </tspan>
-          ))}
-        </text>
-      </g>
-      {mark && (
-        <text className="aw-slide__mark" x={NODE_WIDTH - 12} y={position.compact ? 17 : 21} textAnchor="end">
-          {mark}
-        </text>
+      {position.narrow ? (
+        <foreignObject width={NODE_WIDTH} height={NARROW_HEIGHT} pointerEvents="none">
+          <div className="compact-label">
+            {mark && <span>{mark}</span>}
+            <strong>{node.name}</strong>
+            {value && <span>{value}</span>}
+          </div>
+        </foreignObject>
+      ) : (
+        <>
+          <g className="aw-slide__node-content">
+            <text className="aw-slide__type" x="13" y={position.compact ? 17 : 21}>
+              {TYPE_LABELS[node.kind]}
+            </text>
+            <text className="aw-slide__name" x="13" y={position.compact ? (names.length > 1 ? 37 : 43) : 46}>
+              {names.map((name, index) => (
+                <tspan key={index} x="13" dy={index * 16}>
+                  {name}
+                </tspan>
+              ))}
+            </text>
+          </g>
+          {mark && (
+            <text className="aw-slide__mark" x={NODE_WIDTH - 12} y={position.compact ? 17 : 21} textAnchor="end">
+              {mark}
+            </text>
+          )}
+        </>
       )}
     </g>
   );
@@ -343,7 +377,7 @@ function labelLines(label: string) {
   return [label.slice(0, index), rest.length > 24 ? `${rest.slice(0, 23)}…` : rest];
 }
 
-function layout(slide: DiagramView, compact: boolean) {
+function layout(slide: DiagramView, compact: boolean, narrow: boolean) {
   const positions = new Map<string, Position>();
   const labels: { label: string; x: number; width: number }[] = [];
   const ordered = [...slide.nodes].sort((a, b) => a.id.localeCompare(b.id));
@@ -420,17 +454,17 @@ function layout(slide: DiagramView, compact: boolean) {
   }
   if (compact) {
     const vertical = [...positions].sort(([, a], [, b]) => a.x - b.x || a.y - b.y);
-    const stride = COMPACT_HEIGHT + COMPACT_GAP;
+    const stride = (narrow ? NARROW_HEIGHT : COMPACT_HEIGHT) + COMPACT_GAP;
     vertical.forEach(([id], i) =>
-      positions.set(id, { compact: true, x: (WIDTH - NODE_WIDTH) / 2, y: COMPACT_GAP / 2 + i * stride }),
+      positions.set(id, { compact: true, narrow, x: (WIDTH - NODE_WIDTH) / 2, y: COMPACT_GAP / 2 + i * stride }),
     );
     return { positions, labels: [], height: Math.max(1, vertical.length) * stride };
   }
-  return { positions, labels, height: 48 + rows * (NODE_HEIGHT + ROW_GAP) };
+  return { positions, labels, height: (slide.kind === "application-code" ? 16 : 48) + rows * (NODE_HEIGHT + ROW_GAP) };
 }
 
 function edgePath(from: Position, to: Position, index: number) {
-  const cardHeight = from.compact ? COMPACT_HEIGHT : NODE_HEIGHT;
+  const cardHeight = cardHeightFor(from);
   const offset = ((index % 5) - 2) * 4;
   if (from.y === to.y && Math.abs(to.x - from.x) > 400) {
     const lane = from.y - 17 + offset;

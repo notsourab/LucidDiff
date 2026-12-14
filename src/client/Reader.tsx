@@ -83,27 +83,31 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
   const revisions = data?.explanation?.revisions ?? [];
   const revision = revisions.find((r) => r.number === selected) ?? revisions.at(-1);
   const check = data?.checks.find((c) => c.revision === revision?.number);
+  const build = (
+    <Build
+      path={path}
+      notice={notice}
+      reload={(message, number) => {
+        read(undefined);
+        select(number);
+        setNotice(message);
+        reload((n) => n + 1);
+        onBuilt();
+      }}
+    />
+  );
   return (
     <>
+      {revision && revision.commit !== data?.pullRequest.headSha && (
+        <p className="stale">Newer commits since this Revision</p>
+      )}
       {revision && check?.passed && (
-        <VisualExplanation key={revision.number} revision={revision} check={check} repo={repo} path={path} />
-      )}
-      {data?.explanation && (
-        <a className="save-file" href={path + "/explanation/file"} download>
-          Save file ↓
-        </a>
-      )}
-      {data && (
-        <Build
+        <VisualExplanation
+          key={`diagram-${revision.number}`}
+          revision={revision}
+          check={check}
+          repo={repo}
           path={path}
-          notice={notice}
-          reload={(message, number) => {
-            read(undefined);
-            select(number);
-            setNotice(message);
-            reload((n) => n + 1);
-            onBuilt();
-          }}
         />
       )}
       {error && (
@@ -126,12 +130,6 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
         </div>
       )}
       {data && !data.check && !revision && <p className="muted">Not yet explained</p>}
-      {revision && revisions.length > 1 && (
-        <History key={revisions.length} path={path} revisions={revisions} current={revision.number} select={select} />
-      )}
-      {revision && revision.commit !== data?.pullRequest.headSha && (
-        <p className="stale">Newer commits since this Revision</p>
-      )}
       {revision && (
         <RevisionView
           key={revision.number}
@@ -139,10 +137,37 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
           revision={
             data?.unappliedSuggestions ? { ...revision, unappliedSuggestions: data.unappliedSuggestions } : revision
           }
+          verdicts={check?.claims ?? []}
           coverage={check?.coverage ?? null}
           diagrams={check?.diagrams ?? []}
         />
       )}
+      {data &&
+        (revision ? (
+          <details className="reader-tools" open={!!notice || revision.commit !== data.pullRequest.headSha}>
+            <summary>
+              Revision {revision.number}{" "}
+              <span>{revisions.length > 1 ? "History, build and export" : "Build and export"}</span>
+            </summary>
+            {data?.explanation && (
+              <a className="save-file" href={path + "/explanation/file"} download>
+                Save file ↓
+              </a>
+            )}
+            {build}
+            {revision && revisions.length > 1 && (
+              <History
+                key={revisions.length}
+                path={path}
+                revisions={revisions}
+                current={revision.number}
+                select={select}
+              />
+            )}
+          </details>
+        ) : (
+          build
+        ))}
     </>
   );
 }
@@ -160,7 +185,8 @@ export function VisualExplanation({
 }) {
   const diagrams = check.diagrams?.flatMap(({ slides }) => slides.filter((slide) => slide.nodes.length)) ?? [];
   const slides = diagrams.length ? diagrams : (check.fileOverview ?? []);
-  if (!slides.length) return null;
+  const takeaway = revision.delivered[0] && <p className="takeaway">{revision.delivered[0].text}</p>;
+  if (!slides.length) return takeaway;
   const claims = new Map(
     [
       ...revision.delivered,
@@ -172,12 +198,15 @@ export function VisualExplanation({
     ].map((claim) => [claim.id, claim.text]),
   );
   return (
-    <ChangeDiagram
-      slides={slides}
-      repo={repo}
-      renderClaim={(id) => claims.get(id)}
-      renderSource={(source) => <Snippet path={path} source={source} expanded />}
-    />
+    <>
+      {takeaway}
+      <ChangeDiagram
+        slides={slides}
+        repo={repo}
+        renderClaim={(id) => claims.get(id)}
+        renderSource={(source) => <Snippet path={path} source={source} expanded />}
+      />
+    </>
   );
 }
 
@@ -199,127 +228,142 @@ export function RevisionView({
   return (
     <Verdicts.Provider value={verdicts}>
       {r.mixedPurpose && <p className="stale">Mixed purpose · This PR includes unrelated changes.</p>}
-      <p className="meta">
-        Revision {r.number} · <code>{r.commit.slice(0, 7)}</code> · {r.builder.agent} / {r.builder.model}
-      </p>
-      <section className="intent">
-        <div>
-          <h3>Asked</h3>
-          <p>{r.asked}</p>
-          <details>
-            <summary>{r.issue.source === "issue" ? "Issue snapshot" : "From PR description"}</summary>
-            <strong>{r.issue.title}</strong>
-            <p className="snapshot">{r.issue.body}</p>
-            {r.issue.source === "issue" && (
-              <a href={r.issue.url} target="_blank" rel="noreferrer">
-                View Issue ↗
-              </a>
-            )}
-          </details>
-        </div>
-        <div>
-          <h3>Delivered</h3>
-          {claims(r.delivered)}
-        </div>
-      </section>
       {r.outOfScope.length > 0 && (
         <section>
           <h3>Out-of-scope changes</h3>
           {claims(r.outOfScope)}
         </section>
       )}
-      {coverage && (
-        <section className="coverage">
-          <strong>Coverage</strong>
-          <progress value={coverage.ratio} max={1} aria-label="Coverage" />
-          <span>
-            {coverage.coveredFiles.length} of {coverage.changedFiles.length}{" "}
-            {coverage.changedFiles.length === 1 ? "file" : "files"}
-          </span>
-          {!!missed?.length && (
-            <details>
-              <summary>Unexplained files</summary>
-              {missed.map((f) => (
-                <div key={f}>
-                  <code>{f}</code>
-                </div>
-              ))}
-            </details>
+      {!!r.risks.length && (
+        <section className="review-risks">
+          <h3>What to watch for</h3>
+          {(["high", "medium", "low"] as const).flatMap((level) =>
+            r.risks
+              .filter((risk) => risk.severity === level)
+              .map((risk) => (
+                <details className={"risk " + level} key={risk.id} open={level === "high"}>
+                  <summary>
+                    <span className="tier">{level} risk</span>
+                    {risk.text}
+                  </summary>
+                  {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
+                  {risk.reviewLimit && (
+                    <p>
+                      <b>Review cannot establish</b> · {risk.reviewLimit}
+                    </p>
+                  )}
+                  <Sources path={path} claim={risk} />
+                </details>
+              )),
           )}
         </section>
       )}
       {r.uncertainty.length > 0 && (
         <section>
-          <h3>Uncertainty</h3>
+          <h3>Still unclear</h3>
           {claims(r.uncertainty)}
         </section>
       )}
-      <section>
-        <h3>
-          Risks <small>{r.risks.length}</small>
-        </h3>
-        {(["high", "medium", "low"] as const).flatMap((level) =>
-          r.risks
-            .filter((risk) => risk.severity === level)
-            .map((risk) => (
-              <details className={"risk " + level} key={risk.id} open={level === "high"}>
-                <summary>
-                  <span className="tier">{level}</span>
-                  {risk.text}
-                </summary>
-                {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
-                {risk.reviewLimit && (
-                  <p>
-                    <b>Review cannot establish</b> · {risk.reviewLimit}
-                  </p>
-                )}
-                <Sources path={path} claim={risk} expanded />
-              </details>
-            )),
-        )}
-      </section>
-      {r.blocks.map((block, i) => (
-        <section key={i} className="block">
-          <h3>{labels[block.kind]}</h3>
-          <strong>{block.title}</strong>
-          {block.kind === "infrastructure" && (
-            <p className="meta">
-              {block.terraformPlan?.status === "attached" ? (
-                <a href={block.terraformPlan.url} target="_blank" rel="noreferrer">
-                  View attached Terraform plan ↗
+      <details
+        className="review-context"
+        open={verdicts.some((c) => !c.passed) || !path || !r.delivered.length || !!missed?.length}
+      >
+        <summary>
+          Change details{" "}
+          <span>
+            {coverage
+              ? `${coverage.coveredFiles.length} of ${coverage.changedFiles.length} ${coverage.changedFiles.length === 1 ? "file" : "files"} explained`
+              : "Request and evidence"}
+          </span>
+        </summary>
+        <p className="meta">
+          Revision {r.number} · <code>{r.commit.slice(0, 7)}</code> · {r.builder.agent} / {r.builder.model}
+        </p>
+        <section className="intent">
+          <div>
+            <h3>What was requested</h3>
+            <p>{r.asked}</p>
+            <details>
+              <summary>{r.issue.source === "issue" ? "Issue snapshot" : "From PR description"}</summary>
+              <strong>{r.issue.title}</strong>
+              <p className="snapshot">{r.issue.body}</p>
+              {r.issue.source === "issue" && (
+                <a href={r.issue.url} target="_blank" rel="noreferrer">
+                  View Issue ↗
                 </a>
-              ) : block.terraformPlan ? (
-                "Terraform plan not attached"
-              ) : (
-                "Terraform plan status unavailable"
               )}
-            </p>
-          )}
-          {diagrams.some((item) => item.blockIndex === i) && verdicts.every((c) => c.passed) ? (
-            <details className="block-evidence">
-              <summary>
-                {block.claims.length === 1
-                  ? "Read supporting claim"
-                  : `Read all ${block.claims.length} supporting claims`}
-              </summary>
-              {claims(block.claims)}
             </details>
-          ) : (
-            claims(block.claims)
-          )}
-          {!diagrams.some((item) => item.blockIndex === i) && <p className="question">{block.question}</p>}
+          </div>
+          <div>
+            <h3>What changed</h3>
+            {claims(r.delivered)}
+          </div>
         </section>
-      ))}
-      <section>
-        <h3>
-          Unapplied suggestions <small>{r.unappliedSuggestions.count}</small>
-        </h3>
-        {r.unappliedSuggestions.links.map((link, i) => (
-          <a href={link} target="_blank" rel="noreferrer" key={i}>
-            Suggestion {i + 1} ↗{" "}
-          </a>
+        {coverage && (
+          <section className="coverage">
+            <strong>Coverage</strong>
+            <progress value={coverage.ratio} max={1} aria-label="Coverage" />
+            <span>
+              {coverage.coveredFiles.length} of {coverage.changedFiles.length}{" "}
+              {coverage.changedFiles.length === 1 ? "file" : "files"}
+            </span>
+            {!!missed?.length && (
+              <details>
+                <summary>Unexplained files</summary>
+                {missed.map((f) => (
+                  <div key={f}>
+                    <code>{f}</code>
+                  </div>
+                ))}
+              </details>
+            )}
+          </section>
+        )}
+        {r.blocks.map((block, i) => (
+          <section key={i} className="block">
+            <h3>{labels[block.kind]}</h3>
+            <strong>{block.title}</strong>
+            {block.kind === "infrastructure" && (
+              <p className="meta">
+                {block.terraformPlan?.status === "attached" ? (
+                  <a href={block.terraformPlan.url} target="_blank" rel="noreferrer">
+                    View attached Terraform plan ↗
+                  </a>
+                ) : block.terraformPlan ? (
+                  "Terraform plan not attached"
+                ) : (
+                  "Terraform plan status unavailable"
+                )}
+              </p>
+            )}
+            {diagrams.some((item) => item.blockIndex === i) && verdicts.every((c) => c.passed) ? (
+              <details className="block-evidence">
+                <summary>
+                  {block.claims.length === 1
+                    ? "Read supporting claim"
+                    : `Read all ${block.claims.length} supporting claims`}
+                </summary>
+                {claims(block.claims)}
+              </details>
+            ) : (
+              claims(block.claims)
+            )}
+            {!diagrams.some((item) => item.blockIndex === i) && <p className="question">{block.question}</p>}
+          </section>
         ))}
-      </section>
+      </details>
+      {r.unappliedSuggestions.count > 0 && (
+        <section>
+          <h3>
+            Unapplied suggestions <small>{r.unappliedSuggestions.count}</small>
+          </h3>
+          {r.unappliedSuggestions.links.map((link, i) => (
+            <a href={link} target="_blank" rel="noreferrer" key={i}>
+              Suggestion {i + 1} ↗{" "}
+            </a>
+          ))}
+        </section>
+      )}
       {!!r.quiz.length && (
         <section>
           <Quiz
