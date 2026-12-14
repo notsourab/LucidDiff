@@ -6,7 +6,10 @@ import { err, ok, type Result } from "../lib/result.js";
 
 /** Checks the existence of code citations. The GitHub snapshot cannot establish the truth of the prose. */
 export class CheckService {
-  constructor(private readonly github: GitHubGateway) {}
+  constructor(
+    private readonly github: GitHubGateway,
+    private readonly architecture?: (repository: string, pullRequest: PullRequestDetail, revision: Revision) => Promise<string[]>,
+  ) {}
 
   async check(
     repository: string, pullRequest: PullRequestDetail, revision: Revision,
@@ -16,7 +19,7 @@ export class CheckService {
 
     const position = listed.value.indexOf(revision.commit);
     const commits = new Set(listed.value.slice(0, position + 1));
-    const problems: string[] = [];
+    const problems = await this.architecture?.(repository, pullRequest, revision) ?? [];
     let files: PullRequestFile[] = [];
 
     if (position < 0) {

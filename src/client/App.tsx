@@ -1,3 +1,4 @@
+import { CodebaseMapView } from "./CodebaseMapView.tsx";
 import { BuilderSettings } from "./Build.tsx";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Reader } from "./Reader.tsx";
@@ -16,6 +17,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export function App() {
   const [repos, setRepos] = useState<Load<WatchedRepos>>({ kind: "loading" });
+  const [map, showMap] = useState(false);
+  const [linked, link] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
@@ -54,6 +57,7 @@ export function App() {
               <select
                 value={current ?? ""}
                 onChange={async (event) => {
+                  link(null);
                   setSwitchError(null);
                   try {
                     await api.select(event.target.value);
@@ -70,6 +74,18 @@ export function App() {
                 ))}
               </select>
             </label>
+          )}
+          {current && (
+            <button
+              aria-pressed={map && !showSettings}
+              onClick={() => {
+                link(null);
+                setShowSettings(false);
+                showMap(!map || showSettings);
+              }}
+            >
+              {map && !showSettings ? "Pull requests" : "Codebase map"}
+            </button>
           )}
           {current !== null && (
             <button
@@ -95,8 +111,17 @@ export function App() {
           onChange={reload}
           onDone={current === null ? undefined : () => setShowSettings(false)}
         />
+      ) : map ? (
+        <CodebaseMapView
+          repo={current}
+          onOpenPullRequest={(number) => {
+            link(number);
+            showMap(false);
+          }}
+        />
       ) : (
         <PullRequests
+          initial={linked}
           key={current}
           repo={current}
           baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""}
@@ -130,8 +155,8 @@ const TABS: { state: PullRequestState; label: string }[] = [
   { state: "merged", label: "Merged" },
 ];
 
-function PullRequests({ repo, baseBranch }: { repo: string; baseBranch: string }) {
-  const [state, setState] = useState<PullRequestState>("open");
+function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch: string; initial: number | null }) {
+  const [state, setState] = useState<PullRequestState>(initial ? "merged" : "open");
   const [list, setList] = useState<Load<PullRequest[]>>({ kind: "loading" });
 
   useEffect(() => {
@@ -146,7 +171,7 @@ function PullRequests({ repo, baseBranch }: { repo: string; baseBranch: string }
     };
   }, [repo, state]);
 
-  const [selected, select] = useState<number | null>(null);
+  const [selected, select] = useState<number | null>(initial);
   const [query, search] = useState("");
   const items = list.kind === "loaded" ? list.value : [];
   const visible = items.filter((pr) =>
@@ -227,7 +252,7 @@ function PullRequests({ repo, baseBranch }: { repo: string; baseBranch: string }
         </article>
       ) : (
         <div className="empty">
-          <h2>Choose a pull request</h2>
+          <h2>{selected && list.kind === "loaded" ? "This PR is outside the recent list" : "Choose a pull request"}</h2>
           <p>Read what changed, explore Risks and inspect the code behind each claim.</p>
         </div>
       )}

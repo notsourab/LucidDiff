@@ -1,0 +1,182 @@
+import { useId } from "react";
+import type { ChangeMark, DiagramEdge, DiagramNode, DiagramView } from "../shared/codebase-map.js";
+import "./diagram-slide.css";
+
+interface DiagramSlideProps {
+  slide: DiagramView;
+  phase: "map" | "before" | "after";
+  selectedId?: string | undefined;
+  onSelect(id: string): void;
+}
+
+const FORM_LABELS = { "application-code": "Architecture", infrastructure: "Deployment", "data-flow": "Data flow" } as const;
+const MARK_LABELS = { added: "Added", removed: "Removed", changed: "Changed", unchanged: "" } as const;
+const TYPE_LABELS = { "application-code": "Application", infrastructure: "Infrastructure", "data-flow": "Data" } as const;
+const EDGE_LABELS = { calls: "calls", "depends-on": "depends on", deploys: "deploys", reads: "reads", writes: "writes", "flows-to": "flows to" } as const;
+
+const WIDTH = 945;
+const NODE_WIDTH = 208;
+const NODE_HEIGHT = 82;
+const COLUMN_GAP = 26;
+const ROW_GAP = 48;
+const MARGIN = 18;
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+export function DiagramSlide({ slide, phase, selectedId, onSelect }: DiagramSlideProps) {
+  const arrowId = useId();
+  const { positions, labels, height } = layout(slide);
+  const nodes = new Map(slide.nodes.map((node) => [node.id, node]));
+  const phaseLabel = phase === "map" ? "Base branch" : phase === "before" ? "Before" : "After";
+
+  return (
+    <div className="aw-slide">
+      <header className="aw-slide__header">
+        <div className="aw-slide__title">{FORM_LABELS[slide.kind]} <span>{slide.levelName}</span></div>
+        <span className="aw-slide__phase">{phaseLabel}</span>
+      </header>
+      <div className="aw-slide__viewport">
+        <svg className="aw-slide__drawing" viewBox={`0 0 ${WIDTH} ${height}`} aria-label={`${FORM_LABELS[slide.kind]} of ${slide.levelName}`}>
+          <defs><marker id={arrowId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M 0 0 L 8 4 L 0 8 z" fill="context-stroke" />
+          </marker></defs>
+          {labels.map(({ label, x, width }) => (
+            <g className="aw-slide__lane" key={label}>
+              <rect x={x - 8} y={12} width={width + 16} height={height - 24} rx="14" />
+              <text x={x + 9} y="37">{label}</text>
+            </g>
+          ))}
+          {slide.edges.map((edge, index) => {
+            const from = positions.get(edge.sourceId);
+            const to = positions.get(edge.targetId);
+            if (!from || !to) return null;
+            const title = [nodes.get(edge.sourceId)?.name, edge.label ?? EDGE_LABELS[edge.kind], nodes.get(edge.targetId)?.name].join(" ");
+            return <SlideEdge key={edge.id} edge={edge} phase={phase} from={from} to={to} arrowId={arrowId}
+              index={index} selected={selectedId === edge.id} onSelect={onSelect} title={title} />;
+          })}
+          {slide.nodes.map((node) => {
+            const position = positions.get(node.id);
+            return position && <SlideNode key={node.id} node={node} phase={phase} position={position}
+              selected={selectedId === node.id} onSelect={onSelect} />;
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function activation(id: string, onSelect: (id: string) => void) {
+  return {
+    onClick: () => onSelect(id),
+    onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onSelect(id);
+      }
+    },
+  };
+}
+
+function SlideNode({ node, phase, position, selected, onSelect }: {
+  node: DiagramNode; phase: DiagramSlideProps["phase"]; position: Position; selected: boolean; onSelect: DiagramSlideProps["onSelect"];
+}) {
+  const names = labelLines(node.name);
+  const mark = MARK_LABELS[node.change];
+  const ghost = isGhost(node.change, phase);
+  return (
+    <g transform={`translate(${position.x} ${position.y})`} role="button" tabIndex={0}
+      className="aw-slide__node" data-mark={node.change} data-ghost={ghost} data-selected={selected}
+      aria-label={[node.name, TYPE_LABELS[node.kind], mark].filter(Boolean).join(", ")} aria-pressed={selected} {...activation(node.id, onSelect)}>
+      <title>{node.name}{mark ? ` (${mark.toLowerCase()})` : ""}</title>
+      <rect className="aw-slide__card" x={0} y={0} width={NODE_WIDTH} height={NODE_HEIGHT} rx={node.kind === "data-flow" ? 18 : 10} />
+      <g className="aw-slide__node-content">
+        <text className="aw-slide__type" x="13" y="21">{TYPE_LABELS[node.kind]}</text>
+        <text className="aw-slide__name" x="13" y="46">{names.map((name, index) => <tspan key={index} x="13" dy={index * 16}>{name}</tspan>)}</text>
+      </g>
+      {mark && <text className="aw-slide__mark" x={NODE_WIDTH - 12} y="21" textAnchor="end">{mark}</text>}
+    </g>
+  );
+}
+
+function SlideEdge({ edge, phase, from, to, arrowId, index, selected, onSelect, title }: {
+  edge: DiagramEdge; phase: DiagramSlideProps["phase"]; from: Position; to: Position;
+  arrowId: string; index: number; selected: boolean; onSelect: DiagramSlideProps["onSelect"]; title: string;
+}) {
+  const d = edgePath(from, to, index);
+  return (
+    <g className="aw-slide__edge" data-mark={edge.change} data-ghost={isGhost(edge.change, phase)} data-selected={selected}
+      role="button" tabIndex={0} aria-label={[title, MARK_LABELS[edge.change]].filter(Boolean).join(", ")}
+      aria-pressed={selected} {...activation(edge.id, onSelect)}>
+      <title>{title}</title>
+      <path className="aw-slide__edge-target" d={d} />
+      <path className="aw-slide__connector" d={d} markerEnd={`url(#${arrowId})`} />
+    </g>
+  );
+}
+
+function isGhost(change: ChangeMark, phase: DiagramSlideProps["phase"]) {
+  return (phase === "before" && change === "added") || (phase === "after" && change === "removed");
+}
+
+function labelLines(label: string) {
+  if (label.length <= 24) return [label];
+  const split = label.slice(0, 25).lastIndexOf(" ");
+  const index = split > 6 ? split : 24;
+  const rest = label.slice(index).trimStart();
+  return [label.slice(0, index), rest.length > 24 ? `${rest.slice(0, 23)}…` : rest];
+}
+
+function layout(slide: DiagramView) {
+  const positions = new Map<string, Position>();
+  const labels: { label: string; x: number; width: number }[] = [];
+  const ordered = [...slide.nodes].sort((a, b) => a.id.localeCompare(b.id));
+  const columns = slide.kind === "application-code" ? 4 : 3;
+  let rows = 1;
+  if (slide.kind === "application-code") {
+    ordered.forEach((node, index) => positions.set(node.id, {
+      x: MARGIN + (index % columns) * (NODE_WIDTH + COLUMN_GAP),
+      y: MARGIN + 13 + Math.floor(index / columns) * (NODE_HEIGHT + ROW_GAP),
+    }));
+    rows = Math.max(1, Math.ceil(ordered.length / columns));
+  } else {
+    const buckets: DiagramNode[][] = [[], [], []];
+    const laneLabels = slide.kind === "infrastructure" ? ["Inputs", "Resources", "Consumers"] : ["Sources", "Processing", "Destinations"];
+    const outgoing = new Set(slide.edges.map(({ sourceId }) => sourceId));
+    const incoming = new Set(slide.edges.map(({ targetId }) => targetId));
+    for (const node of ordered) {
+      const isResource = node.kind === "infrastructure";
+      const lane = slide.kind === "infrastructure" && isResource
+        ? 1
+        : outgoing.has(node.id) && !incoming.has(node.id) ? 0 : incoming.has(node.id) && !outgoing.has(node.id) ? 2 : 1;
+      buckets[lane]!.push(node);
+    }
+    buckets.forEach((bucket, index) => {
+      const x = MARGIN + 38 + index * 300;
+      labels.push({ label: laneLabels[index]!, x, width: NODE_WIDTH });
+      bucket.forEach((node, row) => positions.set(node.id, { x, y: 54 + row * (NODE_HEIGHT + ROW_GAP) }));
+      rows = Math.max(rows, bucket.length);
+    });
+  }
+  return { positions, labels, height: 48 + rows * (NODE_HEIGHT + ROW_GAP) };
+}
+
+function edgePath(from: Position, to: Position, index: number) {
+  const offset = ((index % 5) - 2) * 4;
+  if (from.x === to.x) {
+    const up = from.y > to.y;
+    const x = from.x + NODE_WIDTH / 2 + offset;
+    const y1 = from.y + (up ? 0 : NODE_HEIGHT);
+    const y2 = to.y + (up ? NODE_HEIGHT + 3 : -3);
+    return `M ${x} ${y1} V ${y2}`;
+  }
+  const forward = from.x < to.x;
+  const x1 = from.x + (forward ? NODE_WIDTH : 0);
+  const x2 = to.x + (forward ? -3 : NODE_WIDTH + 3);
+  const y1 = from.y + NODE_HEIGHT / 2 + offset;
+  const y2 = to.y + NODE_HEIGHT / 2 + offset;
+  const midpoint = x1 + (forward ? 1 : -1) * Math.min(24, Math.abs(x2 - x1) / 2);
+  return `M ${x1} ${y1} C ${midpoint} ${y1}, ${midpoint} ${y2}, ${x2} ${y2}`;
+}

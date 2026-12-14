@@ -1,0 +1,229 @@
+import { execFile } from "node:child_process";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { afterEach, expect, it, vi } from "vitest";
+import type { PullRequestDetail } from "../src/server/domain/github.js";
+import type { BuildInput, BuilderGateway } from "../src/server/gateways/builder.gateway.js";
+import type { MapGitHubGateway } from "../src/server/gateways/map-github.gateway.js";
+import { err, ok } from "../src/server/lib/result.js";
+import type { MapComponent, MapMerge } from "../src/shared/codebase-map.js";
+import type { Revision } from "../src/shared/explanation.js";
+import { FakeGitHub } from "./support/fake-github.js";
+import { startAgentWatch, stopAll } from "./support/harness.js";
+
+const REPO = "acme/pathways";
+const PATH = `/api/watched-repos/${REPO}`;
+const MAP = `${PATH}/map`;
+const PR = `${PATH}/pull-requests/101`;
+const API_ID = "web.ts#Api";
+const SEARCH_ID = "web.ts#search";
+const FILES = {
+  "web.ts": "export function search() { return 10; }\nexport class Api {}\n",
+  "infra.tf": "resource \"aws_lambda_function\" \"worker\" {}\n",
+  "pipeline.sql": "SELECT id FROM learners;\n",
+};
+const AFTER = "export function search() { return 25; }\nexport class Api {}\n";
+const exec = promisify(execFile);
+const directories: string[] = [];
+
+afterEach(async () => {
+  await stopAll();
+  await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+});
+
+it("builds and Checks a nested Base branch map with stable component identity after restart", async () => {
+  let buildCount = 0;
+  let checkout: string | undefined;
+  const { app, clone, base } = await fixture({
+    async buildMap(input) {
+      expect(input.procedure).toContain("previousMap");
+      expect(input.baseBranch).toBe("qa");
+      expect(await git(input.worktreePath, "rev-parse", "HEAD")).toBe(input.commit);
+      expect(await readFile(join(input.worktreePath, "web.ts"), "utf8")).toBe(FILES["web.ts"]);
+      checkout = input.worktreePath;
+      buildCount += 1;
+      const graph = mapGraph(input.commit);
+      if (buildCount === 2) graph.components[0]!.name = "Alternate name";
+      return graph;
+    },
+  });
+  expect(await app.get(MAP)).toMatchObject({ status: 200, body: { map: null, baseBranch: "qa", headCommit: base } });
+  const first = await app.post(MAP, {});
+  expect(first).toMatchObject({ status: 200, body: {
+    headCommit: base, mergesBehind: 0,
+    map: {
+      commit: base, components: expect.arrayContaining([
+        { ...component(base, API_ID, "Web API", "application-code", null), openWikiUrl: "https://wiki.example.org/api" },
+        component(base, SEARCH_ID, "Learner search", "application-code", API_ID),
+        component(base, "infra.tf#Worker", "Worker deployment", "infrastructure", null),
+        component(base, "pipeline.sql#Learners", "Learners", "data-flow", null),
+      ]),
+    },
+  } });
+  expect(checkout).toBeDefined();
+  await expect(lstat(checkout!)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(join(clone, "web.ts"), "utf8")).toBe("uncommitted work\n");
+
+  const restarted = await app.restart();
+  expect(await restarted.get(MAP)).toEqual(first);
+  const second = await restarted.post(MAP, {});
+  expect(second).toEqual(first);
+});
+
+it("rejects missing components and bad source lines without replacing a Checked map", async () => {
+  let count = 0;
+  const { app } = await fixture({
+    async buildMap(input) {
+      const graph = mapGraph(input.commit);
+      count += 1;
+      if (count === 2) graph.relations[0]!.targetId = "missing.ts#missing";
+      if (count === 3) graph.components[0]!.references[0]!.endLine = 900;
+      return graph;
+    },
+  });
+  const valid = await app.post(MAP, {});
+  expect(valid.status).toBe(200);
+  expect(await app.post(MAP, {})).toMatchObject({ status: 422, body: { error: { code: "map-check-failed", message: expect.stringContaining("missing component") } } });
+  expect(await app.post(MAP, {})).toMatchObject({ status: 422, body: { error: { code: "map-check-failed", message: expect.stringContaining("Invalid source reference") } } });
+  expect(await app.get(MAP)).toEqual(valid);
+});
+
+it("Checks a Revision's map component references and folds only the Checked merge into the map", async () => {
+  let valid = false;
+  const { app, github, head } = await fixture({
+    async buildMap(input) { return mapGraph(input.commit); },
+    async build(input) { return revision(input, valid ? SEARCH_ID : "missing.ts#missing"); },
+  });
+  expect((await app.post(MAP, {})).status).toBe(200);
+  expect(await buildRevision(app, head)).toMatchObject({ state: "failed", error: expect.stringContaining("failed its Check") });
+  github.merge();
+  expect(await app.get(MAP)).toMatchObject({ status: 200, body: { mergesBehind: 1, headCommit: head } });
+
+  valid = true;
+  expect(await buildRevision(app, head)).toMatchObject({ state: "complete" });
+  const folded = await app.get(MAP);
+  expect(folded).toMatchObject({ status: 200, body: {
+    mergesBehind: 0,
+    map: {
+      commit: head,
+      recentChanges: { [SEARCH_ID]: [{ number: 101, headSha: head }] },
+      components: expect.arrayContaining([component(head, SEARCH_ID, "Learner search", "application-code", API_ID)]),
+    },
+  } });
+  expect(await app.get(MAP)).toEqual(folded);
+});
+
+async function buildRevision(app: Awaited<ReturnType<typeof startAgentWatch>>, sha: string) {
+  const started = await app.post(`${PR}/build`, { headSha: sha });
+  expect(started.status).toBe(202);
+  let progress;
+  await vi.waitFor(async () => {
+    progress = (await app.get(`${PR}/build/${started.body.id}`)).body;
+    expect(["complete", "failed"]).toContain(progress.state);
+  });
+  return progress;
+}
+
+function source(file: string, commit: string) {
+  return { file, commit, startLine: 1, endLine: 1 };
+}
+
+function component(commit: string, id: string, name: string, kind: MapComponent["kind"], parentId: string | null): MapComponent {
+  return { id, name, kind, parentId, references: [source(id.split("#")[0]!, commit)] };
+}
+
+function mapGraph(commit: string) {
+  return {
+    components: [
+      { ...component(commit, API_ID, "Web API", "application-code", null), openWikiUrl: "https://wiki.example.org/api" },
+      component(commit, SEARCH_ID, "Learner search", "application-code", API_ID),
+      component(commit, "infra.tf#Worker", "Worker deployment", "infrastructure", null),
+      component(commit, "pipeline.sql#Learners", "Learners", "data-flow", null),
+    ],
+    relations: [{ sourceId: API_ID, targetId: "infra.tf#Worker", kind: "depends-on", references: [source("web.ts", commit)] }],
+  };
+}
+
+function revision(input: BuildInput, componentId: string): Revision {
+  const { pullRequest, revisionNumber } = input;
+  return {
+    number: revisionNumber, commit: pullRequest.headSha, builder: { agent: "Fake", model: "Fixture" },
+    issue: { source: "pr-description", title: pullRequest.title, body: pullRequest.description },
+    asked: "Show more learner searches on each page.",
+    delivered: [], outOfScope: [], uncertainty: [], risks: [], quiz: [],
+    blocks: [{
+      kind: "application-code", title: "Learner search", question: "How many results fit on a page?",
+      claims: [{ id: "change", text: "Search pages now include 25 results.", references: [source("web.ts", pullRequest.headSha)] }],
+      diagram: { elements: [{ id: "search", label: "Learner search", componentId, claimIds: ["change"], change: "changed" }], relations: [] },
+    }],
+    unappliedSuggestions: { count: 0, links: [] },
+  };
+}
+
+class MapFixtureGitHub extends FakeGitHub implements MapGitHubGateway {
+  private readonly pr: PullRequestDetail;
+
+  constructor(private readonly base: string, private readonly head: string) {
+    const repositories = FakeGitHub.recorded();
+    const pr = repositories[0]!.pullRequests.find(({ number }) => number === 101)!;
+    super(repositories);
+    this.pr = { ...pr, headSha: head, baseSha: base, headBranch: "search-page", description: "Return more results." };
+  }
+
+  merge() { this.pr.state = "merged"; this.pr.mergedAt = "2026-12-01T00:00:00Z"; }
+
+  async getBranchHead() { return ok(this.pr.mergedAt ? this.head : this.base); }
+
+  async listMerges(_repository: string, _branch: string, from: string) {
+    return ok<MapMerge[]>(this.pr.mergedAt && from === this.base ? [{
+      number: this.pr.number, title: this.pr.title, url: this.pr.url, headSha: this.head,
+      commit: this.head, mergedAt: this.pr.mergedAt,
+    }] : []);
+  }
+
+  override async getPullRequest(repository: string, number: number) {
+    return repository === REPO && number === 101 ? ok(this.pr) : err({ kind: "not-found" as const });
+  }
+
+  override async getPullRequestCommits() { return ok([this.head]); }
+
+  override async getChangedFiles() { return ok([{ path: "web.ts" }]); }
+
+  override async getFileAtCommit(_repository: string, path: string, commit: string) {
+    if (path === "web.ts" && commit === this.head) return ok(AFTER);
+    const contents = commit === this.base ? FILES[path as keyof typeof FILES] : undefined;
+    return contents ? ok(contents) : err({ kind: "not-found" as const });
+  }
+}
+
+async function fixture(overrides: Partial<BuilderGateway>) {
+  const clone = await mkdtemp(join(tmpdir(), "agentwatch-map-fixture-"));
+  directories.push(clone);
+  await git(clone, "init", "-b", "qa");
+  await git(clone, "config", "user.email", "test@example.com");
+  await git(clone, "config", "user.name", "agentWatch tests");
+  await Promise.all(Object.entries(FILES).map(([file, contents]) => writeFile(join(clone, file), contents)));
+  await git(clone, "add", ".");
+  await git(clone, "commit", "-m", "Record Base branch");
+  const base = await git(clone, "rev-parse", "HEAD");
+  await git(clone, "switch", "-c", "search-page");
+  await writeFile(join(clone, "web.ts"), AFTER);
+  await git(clone, "commit", "-am", "Change learner search");
+  const head = await git(clone, "rev-parse", "HEAD");
+  await git(clone, "switch", "qa");
+  await writeFile(join(clone, "web.ts"), "uncommitted work\n");
+
+  const github = new MapFixtureGitHub(base, head);
+  const builder: BuilderGateway = { async build() { throw new Error("No PR Build expected."); }, ...overrides };
+  const app = await startAgentWatch({ github, mapGitHub: github, builder });
+  expect((await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" })).status).toBe(201);
+  expect((await app.put("/api/settings/builder", { command: ["fake-builder"], clonePaths: { [REPO]: clone } })).status).toBe(200);
+  return { app, github, clone, base, head };
+}
+
+async function git(cwd: string, ...args: string[]) {
+  const { stdout } = await exec("git", args, { cwd });
+  return stdout.trim();
+}
