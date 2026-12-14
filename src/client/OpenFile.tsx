@@ -2,7 +2,7 @@ import type { SessionRevision } from "./Build.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExplanationFile, RevisionCheck } from "../shared/explanation.ts";
 import { call } from "./api.ts";
-import { RevisionView } from "./Reader.tsx";
+import { RevisionView, VisualExplanation } from "./Reader.tsx";
 
 type Preview = {
   explanation: ExplanationFile;
@@ -136,12 +136,20 @@ export function OpenFile({
                 {problem}
               </p>
             ))}
+            {check?.passed && preview.importId && (
+              <VisualExplanation
+                key={revision.number}
+                revision={revision}
+                check={check}
+                repo={file.repository}
+                path={"/api/explanations/open/" + preview.importId}
+              />
+            )}
             <RevisionView
               key={revision.number}
               path={preview.importId && check ? "/api/explanations/open/" + preview.importId : ""}
               revision={revision}
               coverage={check?.coverage ?? null}
-              repo={file.repository}
               diagrams={check?.passed ? check.diagrams : []}
               verdicts={check?.claims ?? []}
             />

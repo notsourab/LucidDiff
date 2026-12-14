@@ -72,6 +72,9 @@ interface RestPullRequest {
 interface RestChangedFile {
   filename: string;
   previous_filename?: string;
+  status?: string;
+  additions?: number;
+  deletions?: number;
   patch?: string;
 }
 
@@ -90,9 +93,14 @@ interface RestComparison {
 }
 
 function changedFile(file: RestChangedFile): PullRequestFile {
+  const { additions, deletions } = file;
+  const stats = additions !== undefined && Number.isSafeInteger(additions) && additions >= 0
+    && deletions !== undefined && Number.isSafeInteger(deletions) && deletions >= 0 ? { additions, deletions } : undefined;
   return {
     path: file.filename,
     ...(file.previous_filename === undefined ? {} : { previousPath: file.previous_filename }),
+    ...(file.status === "added" || file.status === "removed" ? { status: file.status } : {}),
+    ...(stats ? { stats } : {}),
     ...(file.patch === undefined ? {} : { patch: file.patch }),
   };
 }

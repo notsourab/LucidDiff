@@ -24,6 +24,8 @@ A Block has a `kind` (`application-code`, `infrastructure`, or `data-flow`), `ti
 
 Map-backed Blocks use `diagrams`, an array of [DiagramSpec](../src/shared/codebase-map.ts) objects. Each identifies a Base map by `mapCommit`, a `levelId` (null for the application), one `question`, visible `componentIds`, a list of `changes` and `claimIdsByElement`. Relation keys are serialized triples of source ID, target ID and relation kind. An update-component change can include `values` with short `before` and `after` strings of up to 22 characters each. The UI derives the slides from the local map and these changes. A recipient without the matching map can still read the text.
 
+For a slide showing successive actions, the optional `actionOrder` lists their relation IDs in execution order. Each ID must appear on the slide and may occur only once. Use the displayed endpoints when a relation is projected to a visible parent component.
+
 Fresh infrastructure Blocks record `terraformPlan` as `{"status":"not-attached"}` or `{"status":"attached","url":"https://…"}` for plan output linked from the PR. Earlier v1 files may omit the field.
 
 A Risk's optional `reviewLimit` names a condition that the changed code cannot establish, such as existing data or the order in which services actually roll out. The Risk's citations still identify the changed code that makes the consequence possible.

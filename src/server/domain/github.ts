@@ -31,6 +31,8 @@ export interface PullRequestDetail extends PullRequest {
 export interface PullRequestFile {
   path: string;
   previousPath?: string;
+  status?: "added" | "removed";
+  stats?: { additions: number; deletions: number };
   patch?: string;
 }
 

@@ -1,4 +1,4 @@
-import type { DiagramSpec, RevisionDiagrams } from "./codebase-map.js";
+import type { DiagramSpec, DiagramView, RevisionDiagrams } from "./codebase-map.js";
 
 export interface CodeReference {
   file: string;
@@ -109,4 +109,5 @@ export interface RevisionCheck {
   coverage: Coverage;
   problems: string[];
   diagrams?: RevisionDiagrams;
+  fileOverview?: DiagramView[];
 }

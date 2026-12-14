@@ -13,9 +13,9 @@ npm run demo
 
 Open the printed loopback URL. The demo creates a temporary Git repository and uses synthetic GitHub and Builder responses. No login or model subscription is required. GitHub links in the demo are illustrative.
 
-1. Open **#104**, expand a citation and choose **Show after** to see the new database size. Select the resource to inspect its evidence.
+1. Open **#104**, choose **Side by side** to compare the database sizes. Select the resource to inspect its evidence.
 2. Choose **Full rebuild** and **Start Build** to create a second Revision. Compare it with the first. The synthetic Builder is deterministic.
-3. Open **#103** and follow the promotion to **#101**. Inspect the cache Risk, switch the diagram and try the Quiz.
+3. Open **#103** and follow the promotion to **#101**. Use the left and right arrows to follow the six-step visual explanation, inspect the cache Risk and try the Quiz.
 4. Explore the **Codebase map**. Save an Explanation and drop the JSON back into the browser to recheck it.
 
 Ctrl+C stops the demo and removes its temporary checkout. For a noninteractive check, run `npm run demo -- --smoke`.
@@ -33,7 +33,7 @@ Add a Watched repo and its Base branch (for example, `qa`). Open and merged PRs 
 
 Choose a [Builder preset](docs/builder-presets.md) in Settings. Use a signed-in Codex or Claude Code CLI, or a trusted executable. You can supply a local clone. Builds use temporary worktrees. Your chosen provider can receive repository contents, Issue and PR context, and review evidence. Use a provider approved for that data. Review exported files before sharing since descriptions and generated text can include private information.
 
-For diagrams, build the Codebase map before Refresh. The map must match the PR base commit. Open a PR, review the estimate and start the Build. Refresh can reuse an existing Revision or build incrementally. Full rebuild starts over and keeps previous Revisions. High-severity Risks undergo a separate Challenge.
+For architecture diagrams, build the Codebase map before Refresh. Checked PRs without a diagram show the changed files and their available citations instead. The map must match the PR base commit. Open a PR, review the estimate and start the Build. Refresh can reuse an existing Revision or build incrementally. Full rebuild starts over and keeps previous Revisions. High-severity Risks undergo a separate Challenge.
 
 Run `npm link` if you want the `agentwatch` command on your PATH. The normal CLI starts on `http://127.0.0.1:4317` (or a free port) and opens the browser. Press Ctrl+C to stop it.
 

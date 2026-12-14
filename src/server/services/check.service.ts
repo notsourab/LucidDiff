@@ -1,6 +1,7 @@
 import type { Claim, ClaimCheck, CodeReference, Coverage, Revision, RevisionCheck } from "../../shared/explanation.js";
 import type { DiagramCheck } from "../domain/change-diagrams.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
+import { changedFileSlides } from "../domain/changed-file-slides.js";
 import type { GitHubError, PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
@@ -86,12 +87,17 @@ export class CheckService {
       }
     }
 
+    const passed = problems.length === 0 && verdicts.every((verdict) => verdict.passed);
+    const hasDiagram = architecture?.views.some(({ slides }) => slides.some(({ nodes }) => nodes.length > 0));
     return ok({
-      passed: problems.length === 0 && verdicts.every((verdict) => verdict.passed),
+      passed,
       claims: verdicts,
       coverage: computeCoverage(passing, files),
       problems,
       ...(architecture?.views.length ? { diagrams: architecture.views } : {}),
+      ...(passed && !hasDiagram && files.length
+        ? { fileOverview: changedFileSlides(files, passing, pullRequest.baseSha) }
+        : {}),
     });
   }
 

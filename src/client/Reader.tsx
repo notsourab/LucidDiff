@@ -83,6 +83,9 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
   const check = data?.checks.find((c) => c.revision === revision?.number);
   return (
     <>
+      {revision && check?.passed && (
+        <VisualExplanation key={revision.number} revision={revision} check={check} repo={repo} path={path} />
+      )}
       {data?.explanation && (
         <a className="save-file" href={path + "/explanation/file"} download>
           Save file ↓
@@ -136,10 +139,43 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
           }
           coverage={check?.coverage ?? null}
           diagrams={check?.diagrams ?? []}
-          repo={repo}
         />
       )}
     </>
+  );
+}
+
+export function VisualExplanation({
+  revision,
+  check,
+  repo,
+  path,
+}: {
+  revision: Revision;
+  check: RevisionCheck;
+  repo: string;
+  path: string;
+}) {
+  const diagrams = check.diagrams?.flatMap(({ slides }) => slides.filter((slide) => slide.nodes.length)) ?? [];
+  const slides = diagrams.length ? diagrams : (check.fileOverview ?? []);
+  if (!slides.length) return null;
+  const claims = new Map(
+    [
+      ...revision.delivered,
+      ...revision.outOfScope,
+      ...revision.uncertainty,
+      ...revision.risks,
+      ...revision.blocks.flatMap((block) => block.claims),
+      ...revision.quiz.map((item) => ({ id: item.explanation.id, text: "This file also supports a Quiz answer." })),
+    ].map((claim) => [claim.id, claim.text]),
+  );
+  return (
+    <ChangeDiagram
+      slides={slides}
+      repo={repo}
+      renderClaim={(id) => claims.get(id)}
+      renderSource={(source) => <Snippet path={path} source={source} expanded />}
+    />
   );
 }
 
@@ -148,14 +184,12 @@ export function RevisionView({
   revision: r,
   verdicts = [],
   diagrams = [],
-  repo,
   coverage,
 }: {
   path: string;
   revision: Revision;
   verdicts?: RevisionCheck["claims"];
   diagrams?: RevisionCheck["diagrams"];
-  repo: string;
   coverage: Coverage | null;
 }) {
   const claims = (items: Claim[]) => items.map((c) => <Evidence key={c.id} claim={c} path={path} />);
@@ -271,17 +305,7 @@ export function RevisionView({
           ) : (
             claims(block.claims)
           )}
-          {diagrams
-            .find((item) => item.blockIndex === i)
-            ?.slides.map((diagram, index) => (
-              <ChangeDiagram
-                key={index}
-                diagram={diagram}
-                repo={repo}
-                renderClaim={(id) => block.claims.find((c) => c.id === id)?.text}
-                renderSource={(source) => <Snippet path={path} source={source} expanded />}
-              />
-            )) ?? <p className="question">{block.question}</p>}
+          {!diagrams.some((item) => item.blockIndex === i) && <p className="question">{block.question}</p>}
         </section>
       ))}
       <section>

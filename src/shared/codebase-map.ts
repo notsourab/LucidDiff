@@ -66,6 +66,8 @@ export interface DiagramSpec {
   changes: MapChange[];
   /** Maps component IDs or relation IDs to supporting claims in this Block. */
   claimIdsByElement: Record<string, string[]>;
+  /** Relations in action order, using their IDs as drawn on this slide. */
+  actionOrder?: string[];
 }
 
 export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
@@ -74,6 +76,8 @@ export interface DiagramNode extends MapComponent {
   change: ChangeMark;
   claimIds: string[];
   values?: ValueChange;
+  previousPath?: string;
+  fileStats?: { additions: number; deletions: number };
   afterReferences?: CodeReference[];
 }
 
@@ -86,12 +90,14 @@ export interface DiagramEdge extends MapRelation {
 }
 
 export interface DiagramView {
+  fileOverview?: boolean;
   kind: ComponentKind;
   levelId: string | null;
   levelName: string;
   question: string;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
+  actionOrder?: string[];
 }
 
 export const relationId = ({ sourceId, targetId, kind }: Pick<MapRelation, "sourceId" | "targetId" | "kind">) =>

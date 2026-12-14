@@ -215,6 +215,12 @@ function explanation(input: BuildInput): Revision {
     diagrams: [{
       mapCommit: pr.baseSha, levelId: API, question: "Where does the cohort enter the request path, and which step can skip it?",
       componentIds: [ROUTE, QUERY, FILTER, CACHE, STORE],
+      actionOrder: [
+        relationId({ sourceId: ROUTE, targetId: CACHE, kind: "reads" }),
+        relationId(readCohort),
+        relationId(newSearchCall),
+        relationId({ sourceId: QUERY, targetId: STORE, kind: "reads" }),
+      ],
       changes: [
         { kind: "update-component", componentId: ROUTE, references: [routeSource] },
         { kind: "update-component", componentId: QUERY, references: [querySource] },

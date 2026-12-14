@@ -122,6 +122,10 @@ it("Checks a Revision's map component references and folds only the Checked merg
 
 it("derives before–after application slides at app and service levels from a single Checked map", async () => {
   const workerCall = { sourceId: SEARCH_ID, targetId: RUN_ID, kind: "calls" } as const;
+  const actionOrder = [
+    relationId({ ...workerCall, targetId: WORKER_ID }),
+    relationId({ sourceId: SEARCH_ID, targetId: "infra.tf#Worker", kind: "depends-on" }),
+  ];
   const { app, github, head, base } = await fixture({
     async buildMap(input) { return mapGraph(input.commit); },
     async build(input) {
@@ -136,6 +140,7 @@ it("derives before–after application slides at app and service levels from a s
           changes: [], claimIdsByElement: {} },
         { mapCommit: base, levelId: API_ID, question: "How does search build the page?",
           componentIds: [SEARCH_ID, LEGACY_ID, MODERN_ID, WORKER_ID, "infra.tf#Worker"],
+          actionOrder,
           changes: [
             { kind: "update-component", componentId: SEARCH_ID, references: [source("web.ts", head)] },
             { kind: "remove-component", componentId: LEGACY_ID },
@@ -155,13 +160,14 @@ it("derives before–after application slides at app and service levels from a s
   expect((await app.post(MAP, {})).status).toBe(200);
   expect(await buildRevision(app, head)).toMatchObject({ state: "complete" });
   const response = await app.get(`${PR}/explanation`);
+  expect(response.body.check.fileOverview).toBeUndefined();
   const slides = response.body.check.diagrams[0].slides;
   expect(slides).toHaveLength(3);
   expect(slides[0]).toMatchObject({
     levelId: null,
     nodes: [{ id: API_ID, change: "changed" }, { id: WORKER_ID, change: "changed" }],
   });
-  expect(slides[1]).toMatchObject({ levelId: API_ID, nodes: [
+  expect(slides[1]).toMatchObject({ levelId: API_ID, actionOrder, nodes: [
     { id: SEARCH_ID, change: "changed", references: [source("web.ts", base)], afterReferences: [source("web.ts", head)], claimIds: ["change"] },
     { id: LEGACY_ID, change: "removed" },
     { id: MODERN_ID, change: "added" },
@@ -183,6 +189,19 @@ it("derives before–after application slides at app and service levels from a s
   const file = await app.get(`${PR}/explanation/file`);
   const opened = await app.post("/api/explanations/open", file.body);
   expect(opened.body.check.passed).toBe(true);
+  expect(opened.body.check.diagrams[0].slides[1].actionOrder).toEqual(actionOrder);
+  for (const [invalidOrder, problem] of [
+    [[relationId(workerCall)], "outside its slide"],
+    [[actionOrder[0], actionOrder[0]], "repeats a relation"],
+  ] as const) {
+    const invalid = structuredClone(file.body);
+    invalid.revisions[0].blocks[0].diagrams[1].actionOrder = invalidOrder;
+    const checked = await app.post(`${PR}/explanation/check`, invalid);
+    expect(checked).toMatchObject({
+      status: 200,
+      body: { passed: false, checks: [{ problems: expect.arrayContaining([expect.stringContaining(problem)]) }] },
+    });
+  }
   for (const path of [PR, `/api/explanations/open/${opened.body.importId}`]) {
     const code = (reference: ReturnType<typeof source>) => app.get(`${path}/code?${codeQuery(reference)}`);
     expect(await code(source("web.ts", base))).toMatchObject({ status: 200, body: { text: expect.stringContaining("10") } });

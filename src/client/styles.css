@@ -615,10 +615,6 @@ dialog::backdrop {
   flex-direction: column;
   min-width: 0;
 }
-.block .aw-diagram {
-  border: 0;
-  padding-bottom: 0.65rem;
-}
 .block-evidence {
   order: 1;
   margin: 0.65rem 0;

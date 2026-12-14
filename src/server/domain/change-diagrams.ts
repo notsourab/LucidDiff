@@ -197,7 +197,18 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
   if (!nodes.some(({ change }) => change !== "unchanged") && !edges.some(({ change }) => change !== "unchanged")) {
     return "A changed-neighbourhood diagram must show at least one change.";
   }
-  return { kind, levelId: spec.levelId, levelName: level?.name ?? "Services", question: spec.question, nodes, edges };
+  const { actionOrder } = spec;
+  if (actionOrder !== undefined) {
+    if (new Set(actionOrder).size !== actionOrder.length) return "A diagram action order repeats a relation.";
+    const visibleIds = new Set(edges.map(({ id }) => id));
+    if (actionOrder.some((id) => !visibleIds.has(id))) {
+      return "A diagram action order references a relation outside its slide.";
+    }
+  }
+  return {
+    kind, levelId: spec.levelId, levelName: level?.name ?? "Services", question: spec.question, nodes, edges,
+    ...(actionOrder !== undefined ? { actionOrder } : {}),
+  };
 }
 
 function visibleRelations(relations: MapRelation[], visible: Set<string>, parts: Map<string, MapComponent>): Map<string, MapRelation> {

@@ -1,15 +1,17 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import type { ExplanationFile } from "../src/shared/explanation.js";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
+import { FakeGitHub } from "./support/fake-github.js";
 import { startAgentWatch, stopAll } from "./support/harness.js";
 
 const path = "/api/watched-repos/acme/pathways/pull-requests/101";
 
 afterEach(stopAll);
 
-async function startWithSample(document: unknown = sample) {
-  const app = await startAgentWatch();
+async function startWithSample(document: unknown = sample, github = new FakeGitHub()) {
+  const app = await startAgentWatch({ github });
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   const directory = join(app.dataDir, "explanations", "acme", "pathways");
   await mkdir(directory, { recursive: true });
@@ -33,6 +35,65 @@ describe("Reading a PR's Explanation", () => {
     });
   });
 
+  test("shows every changed file on bounded Before and After slides when a Checked Revision has no diagram", async () => {
+    const document = structuredClone(sample) as ExplanationFile;
+    const revision = document.revisions[0]!;
+    const [repository] = FakeGitHub.recorded();
+    const detail = repository!.details![101]!;
+    const base = detail.baseSha;
+    const head = revision.commit;
+    const previous = "src/learners/find.ts";
+    const removed = "src/learners/obsolete.ts";
+    const covered = "src/learners/search.ts";
+    const added = "test/learners/search.test.ts";
+    const unknown = ["README.md", "migration.cypher", "infra/graph.tf", "src/learners/schema.ts"];
+    const beforeCitation = { file: previous, commit: base, startLine: 1, endLine: 1 };
+    const removedCitation = { file: removed, commit: base, startLine: 1, endLine: 1 };
+    detail.files[base]![previous] = "Old search\n";
+    detail.files[base]![removed] = "Unused search\n";
+    detail.changedFiles[head] = [
+      { path: covered, previousPath: previous, stats: { additions: 2, deletions: 1 } },
+      { path: added, status: "added" },
+      { path: removed, status: "removed" },
+      ...unknown.map((file) => ({ path: file })),
+    ];
+    revision.delivered[0]!.references.push(beforeCitation);
+    revision.outOfScope.push({ id: "retired-search", text: "Removes the retired search module.", references: [removedCitation] });
+
+    const app = await startWithSample(document, new FakeGitHub([repository!]));
+    const response = await app.get(`${path}/explanation`);
+    expect(response.status).toBe(200);
+    const { check } = response.body;
+    expect(check.passed).toBe(true);
+    expect(check.diagrams).toBeUndefined();
+    expect(check.fileOverview.map((slide: { nodes: unknown[] }) => slide.nodes.length)).toEqual([6, 1]);
+    expect(check.fileOverview.map(({ fileOverview, edges }: { fileOverview: boolean; edges: unknown[] }) => ({ fileOverview, edges })))
+      .toEqual([{ fileOverview: true, edges: [] }, { fileOverview: true, edges: [] }]);
+    expect(check.fileOverview.flatMap(({ nodes }: { nodes: unknown[] }) => nodes)).toMatchObject([
+      {
+        id: covered, change: "changed", previousPath: previous, fileStats: { additions: 2, deletions: 1 },
+        claimIds: expect.arrayContaining(["search-filter", "default-search"]),
+        references: [beforeCitation],
+        afterReferences: expect.arrayContaining([{ file: covered, commit: head, startLine: 1, endLine: 3 }]),
+      },
+      { id: added, change: "added", claimIds: [], references: [], afterReferences: [] },
+      { id: removed, change: "removed", claimIds: ["retired-search"], references: [removedCitation], afterReferences: [] },
+      ...unknown.map((id) => ({ id, change: "changed", claimIds: [], references: [], afterReferences: [] })),
+    ]);
+    expect(check.coverage).toMatchObject({ ratio: 2 / 7, coveredFiles: [covered, removed] });
+
+    const opened = await app.post("/api/explanations/open", document);
+    expect(opened.body.check.fileOverview).toEqual(check.fileOverview);
+    for (const codePath of [path, `/api/explanations/open/${opened.body.importId}`]) {
+      const before = new URLSearchParams({ file: previous, commit: base, startLine: "1", endLine: "1" });
+      expect(await app.get(`${codePath}/code?${before}`)).toEqual({ status: 200, body: { text: "Old search" } });
+      const after = new URLSearchParams({ file: covered, commit: head, startLine: "1", endLine: "3" });
+      expect((await app.get(`${codePath}/code?${after}`)).status).toBe(200);
+      after.set("file", added);
+      expect((await app.get(`${codePath}/code?${after}`)).status).toBe(404);
+    }
+  });
+
   test("compares diagram-only edits and the mixed-purpose flag across non-adjacent Revisions", async () => {
     const first = sample.revisions[0]!;
     const version = (number: number, label: string) => ({
@@ -45,6 +106,7 @@ describe("Reading a PR's Explanation", () => {
       ...sample, revisions: [version(1, "All learners"), version(2, "Learners"), version(3, "Active learners")],
     });
     const view = await app.get(`${path}/explanation`);
+    expect(view.body.check.fileOverview).toBeUndefined();
     expect(view.body.check.diagrams[0].slides[0].nodes[0]).toMatchObject({
       name: "Active learners", references: first.blocks[0]!.claims[0]!.references,
     });
@@ -126,6 +188,7 @@ describe("Checking an Explanation", () => {
     const check = await app.post(`${path}/explanation/check`, document);
 
     expect(check.status).toBe(200);
+    expect(check.body.checks[0].fileOverview).toBeUndefined();
     expect(check.body).toMatchObject({
       passed: false,
       checks: [{
