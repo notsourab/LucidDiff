@@ -129,7 +129,7 @@ function watchedRepoDto(repo: WatchedRepo) {
   return { repo: repo.id, url: repo.url, baseBranch: repo.baseBranch };
 }
 
-function pullRequestDto({ pullRequest, explanation }: ListedPullRequest) {
+function pullRequestDto({ pullRequest, explanation, promotion, mixedPurpose }: ListedPullRequest) {
   return {
     number: pullRequest.number,
     title: pullRequest.title,
@@ -139,6 +139,8 @@ function pullRequestDto({ pullRequest, explanation }: ListedPullRequest) {
     updatedAt: pullRequest.updatedAt,
     mergedAt: pullRequest.mergedAt,
     explanation,
+    promotion,
+    mixedPurpose,
   };
 }
 

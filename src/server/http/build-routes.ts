@@ -74,6 +74,7 @@ function buildRoute(handle: (repo: string, number: number, request: ApiRequest) 
           throw new ApiError(404, error.code, error.message);
         case "head-changed":
         case "build-in-progress":
+        case "promotion-pr":
           throw new ApiError(409, error.code, error.message);
         case "github-unavailable":
           throw new ApiError(502, error.code, error.message);

@@ -117,11 +117,12 @@ function isIssueSnapshot(value: unknown): value is IssueSnapshot {
 
 function isRevision(value: unknown): value is Revision {
   return object(value, [
-    "number", "commit", "builder", "issue", "asked", "delivered", "outOfScope", "uncertainty",
+    "number", "commit", "builder", "issue", "asked", "mixedPurpose", "delivered", "outOfScope", "uncertainty",
     "risks", "blocks", "unappliedSuggestions", "quiz",
   ]) && positiveInteger(value.number) && isCommit(value.commit)
     && object(value.builder, ["agent", "model"]) && text(value.builder.agent) && text(value.builder.model)
     && isIssueSnapshot(value.issue) && text(value.asked) && list(value.delivered, isClaim)
+    && (value.mixedPurpose === undefined || typeof value.mixedPurpose === "boolean")
     && list(value.outOfScope, isClaim) && list(value.uncertainty, isClaim) && list(value.risks, isRisk)
     && list(value.blocks, isBlock) && object(value.unappliedSuggestions, ["count", "links"])
     && nonnegativeInteger(value.unappliedSuggestions.count) && list(value.unappliedSuggestions.links, httpsLink)

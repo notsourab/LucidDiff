@@ -13,7 +13,10 @@ import type {
 } from "../shared/explanation.ts";
 import { call, repoPath, type PullRequest } from "./api.ts";
 
+type Feature = Pick<PullRequest, "number" | "title" | "url">;
 type Reading = {
+  promotion?: { fromBranch: string; toBranch: string; pullRequests: Feature[] };
+  unappliedSuggestions?: Revision["unappliedSuggestions"];
   pullRequest: { headSha: string };
   checks: (RevisionCheck & { revision: number })[];
   newerCommits?: boolean;
@@ -24,8 +27,9 @@ type Reading = {
 const Verdicts = createContext<RevisionCheck["claims"]>([]);
 const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
 
-export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; onBuilt: () => void }) {
+export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullRequest, "number">; onBuilt: () => void }) {
   const path = `/api/watched-repos/${repoPath(repo)}/pull-requests/${pr.number}`;
+  const [feature, openFeature] = useState<Feature>();
   const [selected, select] = useState<number>();
   const [generation, reload] = useState(0);
   const [data, read] = useState<Reading>();
@@ -41,6 +45,38 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; o
       current = false;
     };
   }, [path, generation]);
+  if (data?.promotion) {
+    const promotion = data.promotion;
+    return (
+      <section>
+        <h3>
+          Promotion · {promotion.fromBranch} → {promotion.toBranch}
+        </h3>
+        {feature ? (
+          <>
+            <div className="list-heading">
+              <button onClick={() => openFeature(undefined)}>← Carried PRs</button>
+              <a href={feature.url} rel="noreferrer" target="_blank">
+                #{feature.number} on GitHub ↗
+              </a>
+            </div>
+            <h2>{feature.title}</h2>
+            <Reader key={feature.number} repo={repo} pr={feature} onBuilt={onBuilt} />
+          </>
+        ) : promotion.pullRequests.length ? (
+          promotion.pullRequests.map((item) => (
+            <p key={item.number}>
+              <button onClick={() => openFeature(item)}>
+                #{item.number} · {item.title} →
+              </button>
+            </p>
+          ))
+        ) : (
+          <p>No feature PRs were identified in this promotion.</p>
+        )}
+      </section>
+    );
+  }
   const revisions = data?.explanation?.revisions ?? [];
   const revision = revisions.find((r) => r.number === selected) ?? revisions.at(-1);
   const check = data?.checks.find((c) => c.revision === revision?.number);
@@ -51,14 +87,16 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; o
           Save file ↓
         </a>
       )}
-      <Build
-        path={path}
-        reload={() => {
-          select(undefined);
-          reload((n) => n + 1);
-          onBuilt();
-        }}
-      />
+      {data && (
+        <Build
+          path={path}
+          reload={() => {
+            select(undefined);
+            reload((n) => n + 1);
+            onBuilt();
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -82,14 +120,16 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; o
       {revision && revisions.length > 1 && (
         <History key={revisions.length} path={path} revisions={revisions} current={revision.number} select={select} />
       )}
-      {revision && revision.commit !== (data?.pullRequest.headSha ?? pr.headSha) && (
+      {revision && revision.commit !== data?.pullRequest.headSha && (
         <p className="stale">Newer commits since this Revision</p>
       )}
       {revision && (
         <RevisionView
           key={revision.number}
           path={path}
-          revision={revision}
+          revision={
+            data?.unappliedSuggestions ? { ...revision, unappliedSuggestions: data.unappliedSuggestions } : revision
+          }
           coverage={check?.coverage ?? null}
           diagrams={check?.diagrams ?? []}
           repo={repo}
@@ -118,6 +158,7 @@ export function RevisionView({
   const missed = coverage?.changedFiles.filter((f) => !coverage.coveredFiles.includes(f));
   return (
     <Verdicts.Provider value={verdicts}>
+      {r.mixedPurpose && <p className="stale">Mixed purpose · This PR includes unrelated changes.</p>}
       <p className="meta">
         Revision {r.number} · <code>{r.commit.slice(0, 7)}</code> · {r.builder.agent} / {r.builder.model}
       </p>

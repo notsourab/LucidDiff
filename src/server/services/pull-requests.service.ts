@@ -4,6 +4,7 @@ import type { WatchedRepo } from "../domain/watched-repo.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
+import type { PullRequestContext } from "./pull-request-context.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 export type PullRequestListState = "open" | "merged";
@@ -11,6 +12,8 @@ export type PullRequestListState = "open" | "merged";
 export interface ListedPullRequest {
   pullRequest: PullRequest;
   explanation: ExplanationStatus;
+  promotion?: true;
+  mixedPurpose?: true;
 }
 
 export interface PullRequestList {
@@ -24,8 +27,8 @@ export type PullRequestListError = WatchedRepoError;
 /** The PRs of a Watched repo that a Reviewer chooses from. */
 export interface PullRequests {
   /**
-   * Open PRs are those waiting for review: not drafts, merging into the Base branch,
-   * most recently updated first. Merged PRs are most recently merged first.
+   * Feature PRs merge into the Base branch and promotion PRs merge from it.
+   * Open PRs waiting for review omit drafts. Merged PRs are most recently merged first.
    */
   list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>>;
 }
@@ -40,6 +43,7 @@ export class PullRequestsService implements PullRequests {
     private readonly watchedRepos: Pick<WatchedRepos, "find">,
     private readonly github: GitHubGateway,
     private readonly explanations: Pick<FileExplanationRepository, "get">,
+    private readonly context: Pick<PullRequestContext, "listPromotions">,
   ) {}
 
   async list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>> {
@@ -47,12 +51,13 @@ export class PullRequestsService implements PullRequests {
     if (!found.ok) return found;
     const watchedRepo = found.value;
 
-    const fetched = await this.github.listPullRequests(
-      watchedRepo.id,
-      state === "open"
-        ? { state, baseBranch: watchedRepo.baseBranch, drafts: "exclude", limit: OPEN_LIMIT }
-        : { state, baseBranch: watchedRepo.baseBranch, drafts: "include", limit: MERGED_WINDOW },
-    );
+    const limit = state === "open" ? OPEN_LIMIT : MERGED_WINDOW;
+    const [fetched, promotions] = await Promise.all([
+      this.github.listPullRequests(watchedRepo.id, {
+        state, baseBranch: watchedRepo.baseBranch, drafts: state === "open" ? "exclude" : "include", limit,
+      }),
+      this.context.listPromotions(watchedRepo.id, { state, fromBranch: watchedRepo.baseBranch, limit }),
+    ]);
     if (!fetched.ok) {
       const message =
         fetched.error.kind === "not-found"
@@ -61,17 +66,26 @@ export class PullRequestsService implements PullRequests {
       return err({ kind: "github-unavailable", message });
     }
 
-    const chosen = state === "open" ? fetched.value : mostRecentlyMerged(fetched.value);
+    const promotionRows = promotions.ok ? promotions.value : [];
+    const isPromotion = new Set(promotionRows.map(({ number }) => number));
+    const chosen = state === "open"
+      ? [...fetched.value, ...promotionRows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, OPEN_LIMIT)
+      : [...mostRecentlyMerged(fetched.value), ...mostRecentlyMerged(promotionRows)]
+        .sort((a, b) => (b.mergedAt ?? "").localeCompare(a.mergedAt ?? "")).slice(0, MERGED_LIMIT);
     const pullRequests = await Promise.all(chosen.map(async (pullRequest): Promise<ListedPullRequest> => {
+      if (isPromotion.has(pullRequest.number)) return { pullRequest, promotion: true, explanation: NOT_YET_EXPLAINED };
       const file = await this.explanations.get(watchedRepo.id, pullRequest.number).catch(() => null);
       const latest = file?.revisions.at(-1);
       if (!latest) return { pullRequest, explanation: NOT_YET_EXPLAINED };
       const current = file?.revisions.findLast(({ commit }) => commit === pullRequest.headSha);
+      const mixedPurpose = (current ?? latest).mixedPurpose ? { mixedPurpose: true as const } : {};
       return current ? {
         pullRequest,
+        ...mixedPurpose,
         explanation: { state: "explained", revision: current.number, commit: current.commit, newerCommits: false },
       } : {
         pullRequest,
+        ...mixedPurpose,
         explanation: { state: "not-yet-explained", revision: latest.number, commit: latest.commit, newerCommits: true },
       };
     }));

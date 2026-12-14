@@ -14,6 +14,8 @@ export interface WatchedRepos {
 export type PullRequestState = "open" | "merged";
 
 export interface PullRequest {
+  promotion?: boolean;
+  mixedPurpose?: boolean;
   number: number;
   title: string;
   url: string;

@@ -1,4 +1,4 @@
-import type { CodeReference, Coverage, ExplanationFile, RevisionCheck } from "../../shared/explanation.js";
+import type { CodeReference, Coverage, ExplanationFile, Revision, RevisionCheck } from "../../shared/explanation.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail } from "../domain/github.js";
 import { compareRevisions, type RevisionDifference } from "../domain/revision-diff.js";
@@ -6,6 +6,7 @@ import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import { CheckService } from "./check.service.js";
+import type { Promotion, PullRequestContext } from "./pull-request-context.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 export type ExplanationError = WatchedRepoError
@@ -28,6 +29,9 @@ export interface ExplanationView {
   checks: CheckedRevision[];
   revision: number | null;
   newerCommits: boolean;
+  promotion?: Promotion;
+  mixedPurpose?: true;
+  unappliedSuggestions?: Revision["unappliedSuggestions"];
 }
 
 export class ExplanationsService {
@@ -35,13 +39,22 @@ export class ExplanationsService {
     private readonly watchedRepos: Pick<WatchedRepos, "find">,
     private readonly github: GitHubGateway,
     private readonly files: Pick<FileExplanationRepository, "get">,
-    private readonly checker = new CheckService(github),
+    private readonly checker: CheckService,
+    private readonly context: Pick<PullRequestContext, "promotion" | "suggestions">,
   ) {}
 
   async get(repo: string, number: number, revisionNumber?: number): Promise<Result<ExplanationView, ExplanationError>> {
     const loaded = await this.load(repo, number);
     if (!loaded.ok) return loaded;
-    const { repository, pullRequest, explanation } = loaded.value;
+    const { repository, pullRequest, explanation, watchedBase } = loaded.value;
+    const promotion = await this.context.promotion(repository, pullRequest, watchedBase);
+    if (!promotion.ok) return err(githubError(promotion.error, "pr-not-found"));
+    if (promotion.value) {
+      return ok({
+        pullRequest, promotion: promotion.value, explanation: null, coverage: null,
+        check: null, checks: [], revision: null, newerCommits: false,
+      });
+    }
     const checked = await this.checkRevisions(repository, pullRequest, explanation);
     if (!checked.ok) return checked;
     const checks = checked.value;
@@ -50,6 +63,7 @@ export class ExplanationsService {
       : passedRevisions.find((revision) => revision.number === revisionNumber);
     if (revisionNumber !== undefined && !selected) return err({ kind: "revision-not-found" });
     const check = selected ? checks.find(({ revision }) => revision === selected.number) ?? null : checks.at(-1) ?? null;
+    const suggestions = selected ? await this.context.suggestions(repository, number) : null;
     return ok({
       pullRequest,
       explanation: explanation && passedRevisions.length ? { ...explanation, revisions: passedRevisions } : null,
@@ -58,6 +72,8 @@ export class ExplanationsService {
       checks,
       revision: selected?.number ?? null,
       newerCommits: selected !== undefined && selected.commit !== pullRequest.headSha,
+      ...(selected?.mixedPurpose ? { mixedPurpose: true as const } : {}),
+      ...(suggestions?.ok ? { unappliedSuggestions: suggestions.value } : {}),
     });
   }
 
@@ -141,7 +157,7 @@ export class ExplanationsService {
   }
 
   private async load(repo: string, number: number): Promise<Result<{
-    repository: string; pullRequest: PullRequestDetail; explanation: ExplanationFile | null;
+    repository: string; pullRequest: PullRequestDetail; explanation: ExplanationFile | null; watchedBase: string;
   }, ExplanationError>> {
     const found = await this.findPullRequest(repo, number);
     if (!found.ok) return found;
@@ -155,13 +171,15 @@ export class ExplanationsService {
   }
 
   private async findPullRequest(repo: string, number: number): Promise<Result<{
-    repository: string; pullRequest: PullRequestDetail;
+    repository: string; pullRequest: PullRequestDetail; watchedBase: string;
   }, ExplanationError>> {
     const watched = await this.watchedRepos.find(repo);
     if (!watched.ok) return watched;
     const repository = watched.value.id;
     const pr = await this.github.getPullRequest(repository, number);
-    return pr.ok ? ok({ repository, pullRequest: pr.value }) : err(githubError(pr.error, "pr-not-found"));
+    return pr.ok
+      ? ok({ repository, pullRequest: pr.value, watchedBase: watched.value.baseBranch })
+      : err(githubError(pr.error, "pr-not-found"));
   }
 }
 
