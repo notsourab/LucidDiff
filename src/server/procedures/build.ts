@@ -50,8 +50,11 @@ Revision, preserve the IDs and evidence of claims that still hold, and update on
 Retire claims that are no longer true or whose evidence no longer belongs to the PR. Return the entire updated
 Revision so all of its claims can be Checked together. Without a previous Revision, explain the full PR.
 
-Include a short optional Quiz when a few questions would help the Reviewer. Ground each answer with the same
-kind of references as other claims.
+Include an optional Quiz. Aim for 3 to 5 distinct questions when the evidence supports them. Ask the Reviewer
+to predict behavior, trace a dependency, spot a failure mode, or identify a gap in test coverage. Give each
+question a unique ID, plausible alternatives, one correct answer, and an explanation citing the specific code
+that establishes it. Vary the position of the correct answer. Use fewer questions or an empty array when the
+change is too small to support distinct questions. Avoid repetition and trivia.
 
 ## Return one JSON Revision
 

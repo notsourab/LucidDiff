@@ -183,6 +183,36 @@ function explanation(input: BuildInput): Revision {
         claimIdsByElement: { [INSTANCE]: ["instance-class"] },
       }],
     });
+    result.quiz.push(
+      {
+        id: "capacity-change", question: "Which setting changes the size of the graph database instance?",
+        options: ["The cluster identifier", "The instance class", "The worker module source"],
+        answer: 1,
+        explanation: { id: "quiz-size", text: "The instance class increases from db.r6g.large to db.r6g.xlarge.",
+          references: [reference(STACK, pr.baseSha, 2), reference(STACK, pr.headSha, 2)] },
+      },
+      {
+        id: "endpoint", question: "How does the ingestion worker find the database?",
+        options: ["It reads the instance endpoint", "It uses a fixed hostname", "It uses the cluster identifier as an address"],
+        answer: 0,
+        explanation: { id: "quiz-endpoint", text: "The worker receives the graph instance’s endpoint through the graph_endpoint input.",
+          references: [reference(STACK, pr.headSha, 6, 9)] },
+      },
+      {
+        id: "cluster", question: "What happens to the configured cluster when the instance size changes?",
+        options: ["Terraform selects a cluster based on the new size", "The worker chooses a new cluster", "The instance still uses the graph_cluster variable"],
+        answer: 2,
+        explanation: { id: "quiz-cluster", text: "Both versions take the cluster identifier from the same variable. Only the size changes here.",
+          references: [reference(STACK, pr.baseSha, 2, 3), reference(STACK, pr.headSha, 2, 3)] },
+      },
+      {
+        id: "rollout", question: "What still needs checking before rollout?",
+        options: ["Whether the worker uses the graph endpoint", "Whether resizing will interrupt ingestion", "Which instance class was requested"],
+        answer: 1,
+        explanation: { id: "quiz-rollout", text: "The worker depends on this instance. The configuration alone cannot establish whether the provider will replace it or how long it might be unavailable.",
+          references: [reference(STACK, pr.headSha, 1, 9)] },
+      },
+    );
     return result;
   }
 
@@ -233,12 +263,41 @@ function explanation(input: BuildInput): Revision {
         [relationId(readCohort)]: ["route"], [relationId(newSearchCall)]: ["route"] },
     }],
   });
-  result.quiz.push({
-    id: "same-query", question: "Two Reviewers search for Zo, one in each cohort. Why might the second search return the first cohort?",
-    options: ["The cache key ignores the cohort", "The cohort reader uppercases every value", "The learner store removes names"],
-    answer: 0,
-    explanation: { id: "quiz-cache", text: "Both queries share a cache key because it only uses request.query.text.", references: [cacheSource] },
-  });
+  result.quiz.push(
+    {
+      id: "first-search", question: "With an empty cache, who matches a search for “Zo” in cohort 2026?",
+      options: ["Both Zoe and Zoey", "Only Zoe", "Only Zoey"],
+      answer: 1,
+      explanation: { id: "quiz-first", text: "Both names contain “Zo”, but only Zoe belongs to cohort 2026.",
+        references: [querySource, reference(DB, pr.headSha, 1, 3)] },
+    },
+    {
+      id: "whitespace", question: "What does the cohort reader do with “ 2027 ”?",
+      options: ["Rejects it", "Keeps the surrounding spaces", "Returns “2027”"],
+      answer: 2,
+      explanation: { id: "quiz-trim", text: "The reader trims leading and trailing spaces from string values.", references: [filterSource] },
+    },
+    {
+      id: "no-cohort", question: "On a cache miss, what happens if the cohort is omitted?",
+      options: ["The search matches names across cohorts", "Only learners without a cohort match", "The search returns an error"],
+      answer: 0,
+      explanation: { id: "quiz-optional", text: "An omitted cohort becomes an empty string, so only the name condition restricts results.",
+        references: [filterSource, querySource] },
+    },
+    {
+      id: "same-query", question: "Why might a second search for “Zo” return the first cohort’s results?",
+      options: ["The reader always picks the first cohort", "The cache key ignores the cohort", "The query compares only the first two characters"],
+      answer: 1,
+      explanation: { id: "quiz-cache", text: "The key contains only the search text. A cache hit returns before the route reads the requested cohort.", references: [routeSource] },
+    },
+    {
+      id: "regression", question: "Which additional test would expose the cache bug?",
+      options: ["Repeat the same search in the same cohort", "Use a different name in each cohort", "Search the same name in two cohorts without clearing the cache"],
+      answer: 2,
+      explanation: { id: "quiz-test", text: "The existing test makes one request. Reusing the search text across cohorts exercises the cache hit that bypasses filtering.",
+        references: [reference(TEST, pr.headSha, 1, 4), cacheSource] },
+    },
+  );
   return result;
 }
 
@@ -340,6 +399,16 @@ async function seed(app: TestAgentWatch, pr: number, headSha: string) {
     if (progress.body.state === "complete") {
       const view = ensure(await app.get(`${path}/explanation`), 200);
       if (!view.body.check?.passed || !view.body.check.diagrams?.length) throw new Error(`Synthetic PR #${pr} is missing a Checked slide.`);
+      const quiz = view.body.explanation.revisions[0].quiz;
+      if (quiz.length !== (pr === 101 ? 5 : 4)) throw new Error(`Incomplete Quiz for synthetic PR #${pr}.`);
+      if (process.argv.includes("--smoke")) {
+        for (const question of quiz) {
+          for (const ref of question.explanation.references) {
+            const code = ensure(await app.get(`${path}/code?${new URLSearchParams(ref)}`), 200);
+            if (!code.body.text.trim()) throw new Error(`Missing Quiz evidence for ${question.id}.`);
+          }
+        }
+      }
       return;
     }
     if (progress.body.state === "failed") throw new Error(`Synthetic PR #${pr} Build failed: ${progress.body.error}`);
