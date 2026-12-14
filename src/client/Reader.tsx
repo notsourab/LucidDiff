@@ -227,6 +227,7 @@ export function RevisionView({
                   {risk.text}
                 </summary>
                 {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
+                {risk.reviewLimit && <p><b>Review cannot establish</b> · {risk.reviewLimit}</p>}
                 <Sources path={path} claim={risk} expanded />
               </details>
             )),
