@@ -91,6 +91,7 @@ export interface DiagramEdge extends MapRelation {
 
 export interface DiagramView {
   fileOverview?: boolean;
+  documented?: boolean;
   kind: ComponentKind;
   levelId: string | null;
   levelName: string;

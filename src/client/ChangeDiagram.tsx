@@ -16,25 +16,28 @@ type Frame = { diagram: DiagramView; phase: Phase; action?: DiagramEdge };
 function presentation(slides: DiagramView[]) {
   const frames: Frame[] = [];
   for (const diagram of slides) {
-    frames.push({ diagram, phase: "before" });
+    frames.push({ diagram, phase: diagram.documented ? "after" : "before" });
     const byId = new Map(diagram.edges.map((edge) => [edge.id, edge]));
     const ids = diagram.actionOrder ?? [...byId.keys()];
     for (const id of ids) {
       const action = byId.get(id);
       if (action) frames.push({ diagram, phase: action.change === "removed" ? "before" : "after", action });
     }
-    frames.push({ diagram, phase: "after" });
+    if (!diagram.documented) frames.push({ diagram, phase: "after" });
   }
   return frames;
 }
 
 export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: ChangeDiagramProps) {
   const deck = useRef<HTMLElement>(null);
-  const [compare, setCompare] = useState(false);
+  const [compareMode, setCompare] = useState(false);
   const [index, setIndex] = useState(0);
   const [selection, select] = useState<{ id: string; phase: Phase }>();
   const frames = presentation(slides);
   const { diagram, phase, action } = frames[index]!;
+  const compare = compareMode && !diagram.documented;
+  const firstLabel = diagram.documented ? "Overview" : "Before";
+  const lastLabel = diagram.documented ? "Last step" : "After";
   const move = (next: number) => {
     if (!frames[next]) return;
     if (frames[next].diagram !== diagram) select(undefined);
@@ -79,9 +82,11 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
         : element?.afterReferences
           ? shownPhase
           : undefined;
-  const title = diagram.fileOverview
-    ? "Changed files"
-    : { "application-code": "Architecture", infrastructure: "Deployment", "data-flow": "Data flow" }[diagram.kind];
+  const title = diagram.documented
+    ? "Documented workflow"
+    : diagram.fileOverview
+      ? "Changed files"
+      : { "application-code": "Architecture", infrastructure: "Deployment", "data-flow": "Data flow" }[diagram.kind];
   const caption = (p: Phase) => {
     if (!action) {
       const changed = diagram.edges.find((edge) => edge.beforeLabel && edge.beforeLabel !== edge.label);
@@ -115,14 +120,18 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
       <div className="aw-deck">
         <div className="aw-deck__head">
           <h3 className="aw-diagram__question">{diagram.question}</h3>
-          <div className="aw-deck__mode" role="group" aria-label="Diagram layout">
-            <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
-              Slideshow
-            </button>
-            <button type="button" aria-pressed={compare} onClick={() => setCompare(true)}>
-              Side by side
-            </button>
-          </div>
+          {diagram.documented ? (
+            <span className="workflow-label">Documented workflow</span>
+          ) : (
+            <div className="aw-deck__mode" role="group" aria-label="Diagram layout">
+              <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
+                Slideshow
+              </button>
+              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)}>
+                Side by side
+              </button>
+            </div>
+          )}
         </div>
         <div
           className="aw-deck__stage"
@@ -136,12 +145,12 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
         <div className="aw-deck__footer">
           <div className="aw-route" role="group" aria-label="Jump within this diagram">
             <button type="button" onClick={() => move(start)} aria-current={index === start ? "step" : undefined}>
-              Before
+              {firstLabel}
             </button>
             <div className="aw-route__rail">
               {end - start <= 8 ? (
                 frames.slice(start, end + 1).map((step, i) => {
-                  const label = step.action ? edgeLabel(step.action, step.phase) : i === 0 ? "Before" : "After";
+                  const label = step.action ? edgeLabel(step.action, step.phase) : i === 0 ? firstLabel : lastLabel;
                   return (
                     <button
                       type="button"
@@ -159,7 +168,7 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
               )}
             </div>
             <button type="button" onClick={() => move(end)} aria-current={index === end ? "step" : undefined}>
-              After
+              {lastLabel}
             </button>
           </div>
           <div className="aw-deck__nav">
@@ -176,7 +185,8 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
               {index + 1} of {frames.length}
               <span className="aw-deck__sr">
                 {" "}
-                · {compare ? "Side by side" : phase} · {action ? caption(phase) : diagram.question}
+                · {diagram.documented ? "Documented workflow" : compare ? "Side by side" : phase} ·{" "}
+                {action ? caption(phase) : diagram.question}
               </span>
             </span>
             <button
@@ -197,7 +207,13 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
             {title}
             {title !== diagram.levelName && " / " + diagram.levelName}
           </span>
-          <span>{diagram.fileOverview ? "Select a file" : "Select a component"} to inspect the code</span>
+          <span>
+            {diagram.documented
+              ? "Select a step or participant to read the documentation"
+              : diagram.fileOverview
+                ? "Select a file to inspect its citations"
+                : "Select a component to inspect the code"}
+          </span>
         </div>
       )}
       {element && (
@@ -223,11 +239,13 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
           ))}
           {references.length > 0 && (
             <p className="meta">
-              {sourcePhase === "after"
-                ? "After · source code"
-                : sourcePhase === "before"
-                  ? "Before · source code"
-                  : "Supporting code"}
+              {diagram.documented
+                ? "Supporting documentation"
+                : sourcePhase === "after"
+                  ? "After · source code"
+                  : sourcePhase === "before"
+                    ? "Before · source code"
+                    : "Supporting code"}
             </p>
           )}
           {references.map((ref) => {

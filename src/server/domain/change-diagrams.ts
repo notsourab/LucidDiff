@@ -17,24 +17,34 @@ type MapSnapshot = (commit?: string) => Promise<CodebaseMap | null>;
 
 const MAX_ELEMENTS = 60;
 
-// Earlier v1 files store the visible elements directly and only cite their supporting claims.
+// Standalone diagrams and older v1 diagrams both resolve evidence through Block claims.
 function embeddedSlide(block: Block): DiagramView | string | undefined {
   if (!block.diagram || block.diagrams?.length) return;
-  const { elements, relations } = block.diagram;
+  const { elements, relations, mode } = block.diagram;
+  const items = [...elements, ...relations];
+  if (mode && (!elements.length || elements.some((e) => e.componentId !== undefined) ||
+      items.some((item) => !item.claimIds.length || !item.label.trim()))) {
+    return "Standalone diagrams require labeled elements and cited claims for every element and relation.";
+  }
+  if (mode === "documented" && (!relations.length || items.some((item) => item.change !== "unchanged"))) {
+    return "A documented workflow needs ordered steps without runtime changes.";
+  }
   if (elements.length + relations.length > MAX_ELEMENTS) return "A diagram exceeds 60 elements.";
   const ids = new Set(elements.map((element) => element.id));
   if (ids.size !== elements.length || relations.some(({ source, target }) => !ids.has(source) || !ids.has(target))) {
     return "A diagram contains duplicate elements or a missing relation endpoint.";
   }
   const claims = new Map(block.claims.map((claim) => [claim.id, claim]));
-  if ([...elements, ...relations].some(({ claimIds }) => claimIds.some((id) => !claims.has(id)))) {
+  if (items.some(({ claimIds }) => claimIds.some((id) => !claims.has(id)))) {
     return "A diagram references a missing claim in its Block.";
   }
   const references = (claimIds: string[]) => [...new Map(claimIds.flatMap((id) => claims.get(id)?.references ?? [])
     .map((reference) => [JSON.stringify(reference), reference])).values()];
   return {
     kind: block.kind, question: block.question, levelId: null, levelName: block.title,
-    nodes: elements.map(({ id, label, change, claimIds }) => ({
+    ...(mode === "documented" && { documented: true }),
+    nodes: elements.map(({ id, label, change, claimIds, values }) => ({
+      ...(values && { values }),
       id, name: label, change, claimIds, references: references(claimIds), kind: block.kind, parentId: null,
     })),
     edges: relations.map(({ source, target, label, change, claimIds }, index) => ({

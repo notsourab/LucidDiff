@@ -200,6 +200,16 @@ export function VisualExplanation({
   return (
     <>
       {takeaway}
+      {!diagrams.length && (
+        <div className="file-fallback">
+          <strong>File overview</strong>
+          <p>This revision has no diagram. {revision.diagramOmission?.trim()}</p>
+          <p>
+            Select a file to inspect available citations. Refresh reuses a saved revision at the same commit. To request
+            a new diagram, open the PR’s revision controls and choose Full rebuild.
+          </p>
+        </div>
+      )}
       <ChangeDiagram
         slides={slides}
         repo={repo}

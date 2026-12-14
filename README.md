@@ -35,7 +35,7 @@ Add a Watched repo and its Base branch (for example, `qa`). Open and merged PRs 
 
 Choose a [Builder preset](docs/builder-presets.md) in Settings. Use a signed-in Codex or Claude Code CLI, or a trusted executable. You can supply a local clone. Builds use temporary worktrees. Your chosen provider can receive repository contents, Issue and PR context, and review evidence. Use a provider approved for that data. Review exported files before sharing since descriptions and generated text can include private information.
 
-For architecture diagrams, build the Codebase map before Refresh. Checked PRs without a diagram show the changed files and their available citations instead. The map must match the PR base commit. Open a PR, review the estimate and start the Build. Refresh can reuse an existing Revision or build incrementally. Full rebuild starts over and keeps previous Revisions. High-severity Risks undergo a separate Challenge.
+The Builder can draw a diagram from cited claims alone. It prefers a Codebase map matching the PR base commit for changes the map covers. Documented workflows show ordered steps without implying runtime changes. If the evidence is insufficient, the reader shows a file overview with available citations. To request a diagram for an existing file-only Revision at the same commit, choose Full rebuild. Open a PR, review the estimate and start the Build. Refresh can reuse an existing Revision or build incrementally. Full rebuild starts over and keeps previous Revisions. High-severity Risks undergo a separate Challenge.
 
 Run `npm link` if you want the `agentwatch` command on your PATH. The normal CLI starts on `http://127.0.0.1:4317` (or a free port) and opens the browser. Press Ctrl+C to stop it.
 

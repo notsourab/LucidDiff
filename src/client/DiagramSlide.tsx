@@ -105,7 +105,15 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
     })
       ? 18
       : 0;
-  const phaseLabel = phase === "map" ? "Base branch" : phase === "before" ? "Before" : "After";
+  const phaseLabel = slide.documented
+    ? focusEdge
+      ? "Step"
+      : "Overview"
+    : phase === "map"
+      ? "Base branch"
+      : phase === "before"
+        ? "Before"
+        : "After";
 
   return (
     <div className="aw-slide" ref={viewport} data-phase={phase}>
@@ -116,7 +124,17 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
           </div>
         )}
         <span className="aw-slide__phase">{phaseLabel}</span>
-        {caption && <span className="aw-slide__caption">{caption}</span>}
+        {slide.documented && activeEdge ? (
+          <button type="button" className="aw-slide__caption workflow-action" onClick={() => onSelect(activeEdge.id)}>
+            {nodes.get(activeEdge.sourceId)?.name} → {nodes.get(activeEdge.targetId)?.name} · {caption}
+          </button>
+        ) : slide.documented ? (
+          <span className="aw-slide__caption">
+            These steps come from the documentation. Runtime behavior is unverified.
+          </span>
+        ) : (
+          caption && <span className="aw-slide__caption">{caption}</span>
+        )}
       </header>
       {slide.fileOverview ? (
         <div className="aw-files">
@@ -159,7 +177,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
             data-compact={compact}
             style={phase === "map" ? undefined : { maxWidth: width * (compact ? 0.94 : 1.18) }}
             viewBox={`${left} ${top} ${width} ${height - top}`}
-            aria-label={`${phaseLabel} · ${FORM_LABELS[slide.kind]} of ${slide.levelName}`}
+            aria-label={`${phaseLabel} · ${slide.documented ? "Documented workflow" : FORM_LABELS[slide.kind]} of ${slide.levelName}`}
           >
             <defs>
               <marker id={arrowId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
@@ -209,6 +227,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
                   <SlideNode
                     key={node.id}
                     node={node}
+                    typeLabel={slide.documented ? "Participant" : TYPE_LABELS[node.kind]}
                     phase={phase}
                     position={position}
                     target={activeEdge?.targetId === node.id}
@@ -240,6 +259,7 @@ function activation(id: string, onSelect: (id: string) => void) {
 
 function SlideNode({
   node,
+  typeLabel,
   target,
   phase,
   position,
@@ -248,6 +268,7 @@ function SlideNode({
   onSelect,
 }: {
   node: DiagramNode;
+  typeLabel: string;
   target: boolean;
   phase: DiagramSlideProps["phase"];
   position: Position;
@@ -270,7 +291,7 @@ function SlideNode({
       data-mark={node.change}
       data-focus={focused}
       data-selected={selected}
-      aria-label={[node.name, value, TYPE_LABELS[node.kind], mark].filter(Boolean).join(", ")}
+      aria-label={[node.name, value, typeLabel, mark].filter(Boolean).join(", ")}
       aria-pressed={selected}
       {...activation(node.id, onSelect)}
     >
@@ -298,7 +319,7 @@ function SlideNode({
         <>
           <g className="aw-slide__node-content">
             <text className="aw-slide__type" x="13" y={position.compact ? 17 : 21}>
-              {TYPE_LABELS[node.kind]}
+              {typeLabel}
             </text>
             <text className="aw-slide__name" x="13" y={position.compact ? (names.length > 1 ? 37 : 43) : 46}>
               {names.map((name, index) => (
@@ -377,6 +398,17 @@ function labelLines(label: string) {
   return [label.slice(0, index), rest.length > 24 ? `${rest.slice(0, 23)}…` : rest];
 }
 
+function workflowLayer(edges: DiagramEdge[], pending: Set<string>) {
+  const next = new Set<string>();
+  for (const { sourceId, targetId } of edges) {
+    if (!pending.has(sourceId) && pending.has(targetId)) next.add(targetId);
+    if (!pending.has(targetId) && pending.has(sourceId)) next.add(sourceId);
+  }
+  if (next.size) return [...next];
+  const first = edges.find((edge) => pending.has(edge.sourceId));
+  return first ? [first.sourceId] : [];
+}
+
 function layout(slide: DiagramView, compact: boolean, narrow: boolean) {
   const positions = new Map<string, Position>();
   const labels: { label: string; x: number; width: number }[] = [];
@@ -389,9 +421,11 @@ function layout(slide: DiagramView, compact: boolean, narrow: boolean) {
     const pending = new Set(ordered.map((node) => node.id));
     const layers: string[][] = [];
     while (pending.size) {
-      const sources = [...pending].filter(
-        (id) => !slide.edges.some((edge) => edge.targetId === id && pending.has(edge.sourceId)),
-      );
+      // Return trips are common in documented workflows. Keep participants one
+      // hop apart so arrows never have to jump over an intermediate column.
+      const sources = slide.documented
+        ? workflowLayer(slide.edges, pending)
+        : [...pending].filter((id) => !slide.edges.some((edge) => edge.targetId === id && pending.has(edge.sourceId)));
       // Break a cycle deterministically so the other branches remain readable.
       if (!sources.length) sources.push([...pending][0]!);
       layers.push(sources);

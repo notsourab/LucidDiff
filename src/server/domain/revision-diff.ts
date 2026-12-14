@@ -59,8 +59,10 @@ function items(revision: Revision): Map<string, Item> {
       add(`terraform-plan-${index}`, "Blocks", plan.status === "attached" ? `Terraform plan attached\n${plan.url}` : "Terraform plan not attached");
     }
     claims("Block claims", block.claims);
+    if (block.diagram?.mode) add(`${index}-mode`, "Diagram", block.diagram.mode);
     for (const element of block.diagram?.elements ?? []) {
-      add(`${index}-node-${element.id}`, "Diagram", `${element.label} · ${element.change}`);
+      const values = element.values ? ` · ${element.values.before} → ${element.values.after}` : "";
+      add(`${index}-node-${element.id}`, "Diagram", `${element.label} · ${element.change}${values}`);
     }
     for (const [i, edge] of (block.diagram?.relations ?? []).entries()) {
       add(`${index}-edge-${i}`, "Diagram", `${edge.source} → ${edge.target} · ${edge.label} · ${edge.change}`);

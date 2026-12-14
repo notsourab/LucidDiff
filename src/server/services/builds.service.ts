@@ -8,7 +8,7 @@ import type { WatchedRepo } from "../domain/watched-repo.js";
 import type { BuilderGateway } from "../gateways/builder.gateway.js";
 import { withGitWorktree } from "../gateways/git-worktree.gateway.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
-import { BUILD_PROCEDURE } from "../procedures/build.js";
+import { BUILD_PROCEDURE, STANDALONE_DIAGRAMS } from "../procedures/build.js";
 import { CHANGE_DIAGRAMS_PROCEDURE } from "../procedures/change-diagrams.js";
 import { CHALLENGE_PROCEDURE } from "../procedures/challenge.js";
 import type { BuilderSettings, FileBuilderSettingsRepository } from "../repositories/builder-settings.repository.js";
@@ -90,7 +90,7 @@ export class BuildsService {
     const characters = patches.reduce((sum, patch) => sum + patch.length, 0);
     const map = await this.mapSnapshot?.(repo.id, repo.baseBranch, pullRequest.baseSha);
     const mapCharacters = map ? JSON.stringify(map).length + CHANGE_DIAGRAMS_PROCEDURE.length : 0;
-    const estimatedTokens = Math.ceil((BUILD_PROCEDURE.length + pullRequest.description.length + characters + mapCharacters) / 4)
+    const estimatedTokens = Math.ceil((BUILD_PROCEDURE.length + STANDALONE_DIAGRAMS.length + pullRequest.description.length + characters + mapCharacters) / 4)
       + 200 * plan.changedFiles.length;
     return {
       headSha, changedFiles: plan.changedFiles.length, changedLines, estimatedTokens, skip: false,
@@ -215,7 +215,7 @@ export class BuildsService {
         signal.throwIfAborted();
         progress.state = "building";
         const returned = await this.builder.build({
-          procedure: map ? BUILD_PROCEDURE + CHANGE_DIAGRAMS_PROCEDURE : BUILD_PROCEDURE,
+          procedure: BUILD_PROCEDURE + STANDALONE_DIAGRAMS + (map ? CHANGE_DIAGRAMS_PROCEDURE : ""),
           ...(map ? { map } : {}),
           ...(linkedIssue ? { linkedIssue } : {}),
           repository: repo.id,
@@ -230,6 +230,10 @@ export class BuildsService {
         const parsed = parseRevision(returned);
         if (!parsed || parsed.number !== revisionNumber || parsed.commit !== pullRequest.headSha) {
           throw new Error("The builder did not produce a valid Revision for the requested commit and number.");
+        }
+        if (parsed.blocks.some(block => block.diagrams?.some(slide => slide.mapCommit !== map?.commit)
+          || (!map && block.diagram?.elements.some(element => element.componentId)))) {
+          throw new Error("The builder referenced a map outside this PR’s base commit. Use a standalone diagram instead.");
         }
         if (linkedIssue) parsed.issue = linkedIssue;
         else if (parsed.issue.source === "pr-description" || new URL(parsed.issue.url).hostname === "github.com") {

@@ -226,3 +226,23 @@ article .aw-diagram {
   .aw-deck__stage[data-compare=true] .aw-slide__header {align-content:flex-start;}
   .aw-deck__stage[data-compare=true] .aw-slide__viewport {margin-block:0;}
 }
+
+.workflow-label {
+  color: var(--accent);
+  font-size: .9rem;
+  font-weight: 620;
+}
+.file-fallback {
+  max-width: 74ch;
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+}
+.file-fallback p {margin: .25rem 0; color: var(--muted); font-size: .95rem;}
+.workflow-action {
+  text-align: left;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
