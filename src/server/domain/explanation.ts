@@ -2,6 +2,7 @@ import type {
   Block, Claim, CodeReference, Diagram, DiagramElement, DiagramRelation, ExplanationFile,
   IssueSnapshot, QuizQuestion, Revision, Risk,
 } from "../../shared/explanation.js";
+import { parseDiagramSpec } from "./codebase-map.js";
 import { isRepositoryId } from "./watched-repo.js";
 
 /** Whether a PR's latest commit has a Revision that passed its Check. */
@@ -96,10 +97,11 @@ function isDiagram(value: unknown): value is Diagram {
 }
 
 function isBlock(value: unknown): value is Block {
-  return object(value, ["kind", "title", "claims", "question", "diagram"])
+  return object(value, ["kind", "title", "claims", "question", "diagram", "diagrams"])
     && (value.kind === "application-code" || value.kind === "infrastructure" || value.kind === "data-flow")
     && text(value.title) && list(value.claims, isClaim) && text(value.question)
-    && (value.diagram === undefined || isDiagram(value.diagram));
+    && (value.diagram === undefined || isDiagram(value.diagram))
+    && (value.diagrams === undefined || (Array.isArray(value.diagrams) && value.diagrams.every(parseDiagramSpec)));
 }
 
 function isQuizQuestion(value: unknown): value is QuizQuestion {

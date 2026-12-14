@@ -1,0 +1,204 @@
+import {
+  relationId, type CodebaseMap, type DiagramEdge, type DiagramNode, type DiagramSpec, type DiagramView,
+  type MapChange, type MapComponent, type MapRelation, type RevisionDiagrams,
+} from "../../shared/codebase-map.js";
+import type { BlockKind, Revision } from "../../shared/explanation.js";
+import { applyMapChanges, type MapGraph } from "./codebase-map.js";
+
+export interface DiagramCheck {
+  views: RevisionDiagrams;
+  problems: string[];
+  changes: MapChange[];
+  mapCommit: string | null;
+}
+
+type MapSnapshot = (commit?: string) => Promise<CodebaseMap | null>;
+
+const MAX_ELEMENTS = 60;
+
+export async function checkDiagrams(revision: Revision, snapshot: MapSnapshot): Promise<DiagramCheck> {
+  const result: DiagramCheck = { views: [], problems: [], changes: [], mapCommit: null };
+  const specs = revision.blocks.flatMap((block) => block.diagrams ?? []);
+  const legacyIds = revision.blocks.flatMap((block) => block.diagram?.elements.flatMap((element) => element.componentId ? [element.componentId] : []) ?? []);
+  if (!specs.length && !legacyIds.length) return result;
+  const commit = specs[0]?.mapCommit;
+  const map = await snapshot(commit);
+  if (!map) {
+    result.problems.push("The Codebase map checkpoint for this Revision is unavailable.");
+    return result;
+  }
+  if (legacyIds.some((id) => !map.components.some((component) => component.id === id))) {
+    result.problems.push("A Diagram references a component absent from the Codebase map.");
+  }
+  if (!specs.length) return result;
+  if (specs.some((spec) => spec.mapCommit !== map.commit)) {
+    result.problems.push("A Revision must derive all diagrams from one Codebase map checkpoint.");
+    return result;
+  }
+  result.mapCommit = map.commit;
+  result.changes = uniqueChanges(specs);
+  const after = applyMapChanges(map, result.changes);
+  if ("problem" in after) {
+    result.problems.push(after.problem);
+    return result;
+  }
+  for (const [blockIndex, block] of revision.blocks.entries()) {
+    const claims = new Set(block.claims.map(({ id }) => id));
+    const slides = (block.diagrams ?? []).flatMap((spec) => {
+      const slide = buildSlide(block.kind, spec, map, after.graph, after.touched);
+      if (typeof slide === "string") {
+        result.problems.push(slide);
+        return [];
+      }
+      const elements = new Set([...slide.nodes, ...slide.edges].map(({ id }) => id));
+      for (const [id, claimIds] of Object.entries(spec.claimIdsByElement)) {
+        if (!elements.has(id) || claimIds.some((claimId) => !claims.has(claimId))) {
+          result.problems.push("A diagram claim references an element or claim outside its slide and Block.");
+          return [];
+        }
+      }
+      if (spec.changes.some((change) => {
+        const id = changeTarget(change);
+        const shown = [...slide.nodes, ...slide.edges].find((item) => item.id === id);
+        return shown && !shown.claimIds.length;
+      })) {
+        result.problems.push("Every change shown directly in a slide must cite a claim in its Block.");
+        return [];
+      }
+      return [slide];
+    });
+    if (slides.length) {
+      result.views.push({ blockIndex, slides });
+      const problem = hierarchyProblem(block.diagrams ?? [], map, after.graph);
+      if (problem) result.problems.push(problem);
+    }
+  }
+  return result;
+}
+
+function uniqueChanges(specs: DiagramSpec[]): MapChange[] {
+  return [...new Map(specs.flatMap(({ changes }) => changes).map((change) => [JSON.stringify(change), change])).values()];
+}
+
+function changeTarget(change: MapChange): string {
+  switch (change.kind) {
+    case "add-component": return change.component.id;
+    case "update-component":
+    case "remove-component": return change.componentId;
+    case "add-relation":
+    case "remove-relation": return relationId(change.relation);
+  }
+}
+
+function hierarchyProblem(specs: DiagramSpec[], before: MapGraph, after: MapGraph): string | undefined {
+  const parts = new Map([...before.components, ...after.components].map((component) => [component.id, component]));
+  const changedIds = new Set(uniqueChanges(specs).flatMap((change) => {
+    if (change.kind === "add-relation" || change.kind === "remove-relation") return [change.relation.sourceId, change.relation.targetId];
+    return [changeTarget(change)];
+  }));
+  if (!changedIds.size) return;
+  const services = new Set([...changedIds].map((id) => serviceOf(id, parts)));
+  const levels = new Set(specs.map(({ levelId }) => levelId));
+  for (const service of services) {
+    if (!service) continue;
+    const descendants = [...changedIds].filter((id) => id !== service && serviceOf(id, parts) === service);
+    if (descendants.length && ![...levels].some((level) => level !== null && serviceOf(level, parts) === service)) {
+      return "A diagram is missing the changed detail inside a service.";
+    }
+  }
+  if (services.size > 1 && !levels.has(null)) return "A change spanning services requires a diagram at the app level.";
+  if (services.size === 1 && levels.has(null) && ![...services].some((service) => service && changedIds.has(service))) {
+    return "A change within one service must be drawn inside that service.";
+  }
+  return undefined;
+}
+
+function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after: MapGraph, touched: Set<string>): DiagramView | string {
+  const beforeParts = new Map(before.components.map((part) => [part.id, part]));
+  const afterParts = new Map(after.components.map((part) => [part.id, part]));
+  const parts = new Map([...beforeParts, ...afterParts]);
+  const level = spec.levelId === null ? undefined : parts.get(spec.levelId);
+  if (spec.levelId !== null && !level) return "A diagram references a missing level in the Codebase map.";
+  const neighbours = adjacentServices(level, parts, [...before.relations, ...after.relations]);
+  const visible = new Set(spec.componentIds);
+  const nodes: DiagramNode[] = [];
+  for (const id of visible) {
+    const part = parts.get(id);
+    if (!part) return `Diagram component ${id} is absent from the before and after map.`;
+    if (part.parentId !== spec.levelId && !neighbours.has(id)) return `Diagram component ${id} is outside the diagram level.`;
+    const oldPart = beforeParts.get(id);
+    const newPart = afterParts.get(id);
+    const changed = touched.has(id) || [...touched].some((changedId) => descendsFrom(changedId, id, parts));
+    nodes.push({
+      ...part,
+      references: oldPart?.references ?? part.references,
+      ...(oldPart && newPart && changed ? { afterReferences: newPart.references } : {}),
+      change: !oldPart ? "added" : !newPart ? "removed" : changed ? "changed" : "unchanged",
+      claimIds: spec.claimIdsByElement[id] ?? [],
+    });
+  }
+
+  const beforeEdges = visibleRelations(before.relations, visible, parts);
+  const afterEdges = visibleRelations(after.relations, visible, parts);
+  const edges: DiagramEdge[] = [...new Map([...beforeEdges, ...afterEdges])].map(([id, edge]) => ({
+    ...edge, id, change: !beforeEdges.has(id) ? "added" : !afterEdges.has(id) ? "removed" : "unchanged",
+    claimIds: spec.claimIdsByElement[id] ?? [],
+  }));
+  if (nodes.length + edges.length > MAX_ELEMENTS) return "A diagram exceeds 60 elements. Focus it on a smaller neighbourhood.";
+  if (!nodes.some(({ change }) => change !== "unchanged") && !edges.some(({ change }) => change !== "unchanged")) {
+    return "A changed-neighbourhood diagram must show at least one change.";
+  }
+  return { kind, levelId: spec.levelId, levelName: level?.name ?? "Services", question: spec.question, nodes, edges };
+}
+
+function visibleRelations(relations: MapRelation[], visible: Set<string>, parts: Map<string, MapComponent>): Map<string, MapRelation> {
+  const edges = new Map<string, MapRelation>();
+  for (const relation of relations) {
+    const sourceId = nearestVisibleAncestor(relation.sourceId, visible, parts);
+    const targetId = nearestVisibleAncestor(relation.targetId, visible, parts);
+    if (!sourceId || !targetId || sourceId === targetId) continue;
+    const projected = { ...relation, sourceId, targetId };
+    const id = relationId(projected);
+    const prior = edges.get(id);
+    if (!prior || (sourceId === relation.sourceId && targetId === relation.targetId)) edges.set(id, projected);
+  }
+  return edges;
+}
+
+function adjacentServices(level: MapComponent | undefined, parts: Map<string, MapComponent>, relations: MapRelation[]): Set<string> {
+  const neighbours = new Set<string>();
+  if (!level) return neighbours;
+  const service = serviceOf(level.id, parts);
+  for (const { sourceId, targetId } of relations) {
+    const source = serviceOf(sourceId, parts);
+    const target = serviceOf(targetId, parts);
+    if (source === target) continue;
+    if (source === service && target) neighbours.add(target);
+    if (target === service && source) neighbours.add(source);
+  }
+  return neighbours;
+}
+
+function nearestVisibleAncestor(id: string, visible: Set<string>, parts: Map<string, MapComponent>): string | undefined {
+  let component = parts.get(id);
+  while (component) {
+    if (visible.has(component.id)) return component.id;
+    component = component.parentId === null ? undefined : parts.get(component.parentId);
+  }
+  return undefined;
+}
+
+function descendsFrom(id: string, ancestor: string, parts: Map<string, MapComponent>): boolean {
+  let component = parts.get(id);
+  while (component && component.parentId !== null) {
+    if (component.parentId === ancestor) return true;
+    component = parts.get(component.parentId);
+  }
+  return false;
+}
+
+function serviceOf(id: string, parts: Map<string, MapComponent>): string | undefined {
+  let component = parts.get(id);
+  while (component?.parentId) component = parts.get(component.parentId);
+  return component?.id;
+}

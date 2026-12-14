@@ -1,3 +1,5 @@
+import type { DiagramSpec, RevisionDiagrams } from "./codebase-map.js";
+
 export interface CodeReference {
   file: string;
   commit: string;
@@ -48,6 +50,7 @@ export interface Block {
   claims: Claim[];
   question: string;
   diagram?: Diagram;
+  diagrams?: DiagramSpec[];
 }
 
 export interface QuizQuestion {
@@ -102,4 +105,5 @@ export interface RevisionCheck {
   claims: ClaimCheck[];
   coverage: Coverage;
   problems: string[];
+  diagrams?: RevisionDiagrams;
 }

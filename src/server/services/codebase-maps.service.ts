@@ -2,6 +2,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import type { CodebaseMap, CodebaseMapResponse, MapChange, MapMerge } from "../../shared/codebase-map.js";
 import type { CodeReference, Revision } from "../../shared/explanation.js";
+import { checkDiagrams } from "../domain/change-diagrams.js";
 import { applyMapChanges, graphProblem, parseMapGraph, stableMapGraph } from "../domain/codebase-map.js";
 import type { GitHubError } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
@@ -46,13 +47,8 @@ export class CodebaseMaps {
     return this.repository.get(repository, branch, commit);
   }
 
-  async checkComponentReferences(repository: string, branch: string, revision: Revision): Promise<string[]> {
-    const ids = revision.blocks.flatMap((block) => block.diagram?.elements.flatMap((element) => element.componentId ? [element.componentId] : []) ?? []);
-    if (!ids.length) return [];
-    const map = await this.snapshot(repository, branch);
-    if (!map) return ["Build the Codebase map to Check this Revision's component references."];
-    const known = new Set(map.components.map(({ id }) => id));
-    return [...new Set(ids)].filter((id) => !known.has(id)).map((id) => `Component ${id} is absent from the Codebase map.`);
+  checkComponentReferences(repository: string, branch: string, revision: Revision) {
+    return checkDiagrams(revision, (commit) => this.snapshot(repository, branch, commit));
   }
 
   async close(): Promise<void> {

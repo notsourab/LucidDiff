@@ -1,3 +1,4 @@
+import { ChangeDiagram } from "./ChangeDiagram.tsx";
 import { History } from "./History.tsx";
 import { Quiz } from "./Quiz.tsx";
 import { Build } from "./Build.tsx";
@@ -85,7 +86,14 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; o
         <p className="stale">Newer commits since this Revision</p>
       )}
       {revision && (
-        <RevisionView key={revision.number} path={path} revision={revision} coverage={check?.coverage ?? null} />
+        <RevisionView
+          key={revision.number}
+          path={path}
+          revision={revision}
+          coverage={check?.coverage ?? null}
+          diagrams={check?.diagrams ?? []}
+          repo={repo}
+        />
       )}
     </>
   );
@@ -95,11 +103,15 @@ export function RevisionView({
   path,
   revision: r,
   verdicts = [],
+  diagrams = [],
+  repo,
   coverage,
 }: {
   path: string;
   revision: Revision;
   verdicts?: RevisionCheck["claims"];
+  diagrams?: RevisionCheck["diagrams"];
+  repo: string;
   coverage: Coverage | null;
 }) {
   const claims = (items: Claim[]) => items.map((c) => <Evidence key={c.id} claim={c} path={path} />);
@@ -184,7 +196,26 @@ export function RevisionView({
           <h3>{labels[block.kind]}</h3>
           <strong>{block.title}</strong>
           {claims(block.claims)}
-          <p className="question">{block.question}</p>
+          {diagrams
+            .find((item) => item.blockIndex === i)
+            ?.slides.map((diagram, index) => (
+              <ChangeDiagram
+                key={index}
+                diagram={diagram}
+                repo={repo}
+                renderClaim={(id) => {
+                  const claim = block.claims.find((c) => c.id === id);
+                  return (
+                    claim && (
+                      <>
+                        <p>{claim.text}</p>
+                        <Sources path={path} claim={claim} expanded />
+                      </>
+                    )
+                  );
+                }}
+              />
+            )) ?? <p className="question">{block.question}</p>}
         </section>
       ))}
       <section>

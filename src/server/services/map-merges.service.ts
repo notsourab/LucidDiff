@@ -8,6 +8,10 @@ export async function changesForMergedRevision(
   const explanation = await files.get(map.repository, merge.number);
   const revision = explanation?.revisions.findLast(({ commit }) => commit === merge.headSha);
   if (!revision) return null;
+  const diagrams = revision.blocks.flatMap((block) => block.diagrams ?? []);
+  if (diagrams.length) return [...new Map(diagrams.flatMap(({ changes }) => changes)
+    .map((change) => [JSON.stringify(change), change])).values()];
+
   const changes = new Map<string, MapChange>();
   for (const block of revision.blocks) {
     const claims = new Map(block.claims.map((claim) => [claim.id, claim]));
