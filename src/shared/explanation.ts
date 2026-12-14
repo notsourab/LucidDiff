@@ -51,6 +51,7 @@ export interface Block {
   question: string;
   diagram?: Diagram;
   diagrams?: DiagramSpec[];
+  terraformPlan?: { status: "attached"; url: string } | { status: "not-attached" };
 }
 
 export interface QuizQuestion {

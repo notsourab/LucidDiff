@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CodebaseMap } from "../../shared/codebase-map.js";
 import type { ExplanationFile, Revision } from "../../shared/explanation.js";
+import { checkChangeBlocks } from "../domain/change-blocks.js";
 import { parseRevision } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
@@ -231,6 +232,7 @@ export class BuildsService {
         const checked = await this.check.check(repo.id, pullRequest, parsed);
         if (!checked.ok) throw fromGitHub(checked.error);
         if (!checked.value.passed) throw new Error("The Revision failed its Check and was discarded.");
+        checkChangeBlocks(parsed, checked.value.coverage.changedFiles, pullRequest.description);
         await this.challenge(parsed, repo.id, pullRequest, worktreePath, settings, progress);
         return parsed;
       });

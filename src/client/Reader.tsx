@@ -236,6 +236,19 @@ export function RevisionView({
         <section key={i}>
           <h3>{labels[block.kind]}</h3>
           <strong>{block.title}</strong>
+          {block.kind === "infrastructure" && (
+            <p className="meta">
+              {block.terraformPlan?.status === "attached" ? (
+                <a href={block.terraformPlan.url} target="_blank" rel="noreferrer">
+                  View attached Terraform plan ↗
+                </a>
+              ) : block.terraformPlan ? (
+                "Terraform plan not attached"
+              ) : (
+                "Terraform plan status unavailable"
+              )}
+            </p>
+          )}
           {claims(block.claims)}
           {diagrams
             .find((item) => item.blockIndex === i)

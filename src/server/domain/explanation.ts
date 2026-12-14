@@ -97,11 +97,17 @@ function isDiagram(value: unknown): value is Diagram {
 }
 
 function isBlock(value: unknown): value is Block {
-  return object(value, ["kind", "title", "claims", "question", "diagram", "diagrams"])
+  return object(value, ["kind", "title", "claims", "question", "diagram", "diagrams", "terraformPlan"])
     && (value.kind === "application-code" || value.kind === "infrastructure" || value.kind === "data-flow")
     && text(value.title) && list(value.claims, isClaim) && text(value.question)
     && (value.diagram === undefined || isDiagram(value.diagram))
-    && (value.diagrams === undefined || (Array.isArray(value.diagrams) && value.diagrams.every(parseDiagramSpec)));
+    && (value.diagrams === undefined || (Array.isArray(value.diagrams) && value.diagrams.every(parseDiagramSpec)))
+    && (value.terraformPlan === undefined || (value.kind === "infrastructure" && isTerraformPlan(value.terraformPlan)));
+}
+
+function isTerraformPlan(value: unknown): value is NonNullable<Block["terraformPlan"]> {
+  return object(value, ["status", "url"])
+    && (value.status === "attached" ? httpsLink(value.url) : value.status === "not-attached" && value.url === undefined);
 }
 
 function isQuizQuestion(value: unknown): value is QuizQuestion {

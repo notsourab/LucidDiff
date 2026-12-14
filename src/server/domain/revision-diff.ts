@@ -52,6 +52,10 @@ function items(revision: Revision): Map<string, Item> {
   }
   for (const [index, block] of revision.blocks.entries()) {
     add(`${block.kind}-${index}`, "Blocks", `${block.title}\n${block.question}`);
+    const plan = block.terraformPlan;
+    if (plan) {
+      add(`terraform-plan-${index}`, "Blocks", plan.status === "attached" ? `Terraform plan attached\n${plan.url}` : "Terraform plan not attached");
+    }
     claims("Block claims", block.claims);
   }
   const { count, links } = revision.unappliedSuggestions;

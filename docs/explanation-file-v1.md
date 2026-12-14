@@ -21,6 +21,8 @@ A Claim has an `id` string, `text` string and a `references` array. Each referen
 
 A Block has a `kind` (`application-code`, `infrastructure`, or `data-flow`), `title`, an array of `claims`, and a `question`. Its optional `diagram` has `elements` and `relations`. Each element has an `id`, `label`, `change`, and `claimIds`, and may include a `componentId`. Each relation has `source` and `target` element IDs, `label`, `change`, and `claimIds`. A `change` is one of `added`, `removed`, `changed`, or `unchanged`. The change marks indicate which elements and relations are present before and after the PR.
 
+Fresh infrastructure Blocks record `terraformPlan` as `{"status":"not-attached"}` or `{"status":"attached","url":"https://…"}` for plan output linked from the PR. Earlier v1 files may omit the field.
+
 Each Quiz question has an `id`, a `question`, at least two strings in `options`, an `answer` index starting at zero, and an `explanation` Claim. The chosen option is browser state.
 
 [The canned Learner search Explanation](../test/fixtures/explanations/learner-search.v1.json) shows the complete file shape. It describes a synthetic PR included in the GitHub recording used by the HTTP API tests.

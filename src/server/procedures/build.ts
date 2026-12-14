@@ -30,6 +30,13 @@ For application-code changes add an application-code Block. Explain the changed 
 dependents, and places that usually change together but did not. Ask a concrete question that focuses the reader
 on the changed neighborhood.
 
+When Terraform changes, add an infrastructure Block with claims citing changed Terraform files. Show the old and
+new values and what they control, consumers of changed resources or modules, rollout order, and what is
+reversible. Explain which consequences depend on live state, the plan, access, or the rollout and cannot be
+settled by review. Include this Block alongside the application-code Block when both kinds of changes are present.
+Set terraformPlan to {status:"attached",url} only when the PR links actual Terraform plan output you could read.
+Otherwise set {status:"not-attached"}. Do not run Terraform or embed plan output.
+
 When previousRevision is present, changedFiles gives the net changes across newCommits only. Start from that
 Revision, preserve the IDs and evidence of claims that still hold, and update only what the new commits affect.
 Retire claims that are no longer true or whose evidence no longer belongs to the PR. Return the entire updated
@@ -45,7 +52,7 @@ unappliedSuggestions and quiz. Use the supplied number and PR head SHA. builder 
 {source, title, body, url} for a linked Issue, or {source, title, body} for a PR description. asked is a short string.
 delivered, outOfScope, and uncertainty are arrays of claims. A claim is {id, text, references} and each reference
 is {file, commit, startLine, endLine}. A Risk is a claim with severity and challenged added. Each Block is
-{kind, title, claims, question}. unappliedSuggestions is {count, links}. Each Quiz question is
+{kind, title, claims, question}, with terraformPlan on infrastructure Blocks. unappliedSuggestions is {count, links}. Each Quiz question is
 {id, question, options, answer, explanation}; answer is a zero-based index into options, and explanation is a claim.
 Use unique claim IDs and an empty array for an empty list. Do not calculate Coverage or give an approval verdict.
 `;
