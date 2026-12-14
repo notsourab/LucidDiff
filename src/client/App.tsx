@@ -1,3 +1,4 @@
+import { OpenFile } from "./OpenFile.tsx";
 import { CodebaseMapView } from "./CodebaseMapView.tsx";
 import { BuilderSettings } from "./Build.tsx";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -17,6 +18,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export function App() {
   const [repos, setRepos] = useState<Load<WatchedRepos>>({ kind: "loading" });
+  const [importGeneration, imported] = useState(0);
   const [map, showMap] = useState(false);
   const [linked, link] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -75,6 +77,7 @@ export function App() {
               </select>
             </label>
           )}
+          <OpenFile onClose={() => imported((n) => n + 1)} />
           {current && (
             <button
               aria-pressed={map && !showSettings}
@@ -122,7 +125,7 @@ export function App() {
       ) : (
         <PullRequests
           initial={linked}
-          key={current}
+          key={current + ":" + importGeneration}
           repo={current}
           baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""}
         />

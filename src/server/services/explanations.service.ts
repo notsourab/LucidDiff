@@ -11,6 +11,7 @@ export type ExplanationError = WatchedRepoError
   | { kind: "pr-not-found" }
   | { kind: "code-not-found" }
   | { kind: "explanation-pr-mismatch" }
+  | { kind: "explanation-not-found" }
   | { kind: "explanation-unreadable"; reason: string };
 
 export interface CheckedRevision extends RevisionCheck {
@@ -65,7 +66,7 @@ export class ExplanationsService {
     return ok({ passed: checks.value.every(({ passed }) => passed), checks: checks.value });
   }
 
-  private async checkRevisions(
+  async checkRevisions(
     repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile | null,
   ): Promise<Result<CheckedRevision[], ExplanationError>> {
     const checks: CheckedRevision[] = [];
@@ -81,12 +82,25 @@ export class ExplanationsService {
     const loaded = await this.load(repo, number);
     if (!loaded.ok) return loaded;
     const { repository, pullRequest, explanation } = loaded.value;
-    const revisions = explanation?.revisions.filter((revision) => revisionClaims(revision).some((claim) =>
+    if (!explanation) return err({ kind: "code-not-found" });
+    return this.citedCode(repository, pullRequest, explanation, reference);
+  }
+
+  async file(repo: string, number: number): Promise<Result<ExplanationFile, ExplanationError>> {
+    const loaded = await this.load(repo, number);
+    if (!loaded.ok) return loaded;
+    return loaded.value.explanation ? ok(loaded.value.explanation) : err({ kind: "explanation-not-found" });
+  }
+
+  async citedCode(
+    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile, reference: CodeReference,
+  ): Promise<Result<string, ExplanationError>> {
+    const revisions = explanation.revisions.filter((revision) => revisionClaims(revision).some((claim) =>
       claim.references.some((item) => item.commit === reference.commit && item.file === reference.file
         && item.startLine === reference.startLine && item.endLine === reference.endLine),
-    )) ?? [];
+    ));
     if (revisions.length === 0) return err({ kind: "code-not-found" });
-    const commits = await this.github.getPullRequestCommits(repository, number);
+    const commits = await this.github.getPullRequestCommits(repository, pullRequest.number);
     if (!commits.ok) return err(githubError(commits.error, "pr-not-found"));
     const position = commits.value.indexOf(reference.commit);
     const revisionPositions = revisions.map((revision) => commits.value.indexOf(revision.commit));
@@ -136,4 +150,3 @@ export class ExplanationsService {
 function githubError(error: GitHubError, notFound: "pr-not-found" | "code-not-found"): ExplanationError {
   return error.kind === "not-found" ? { kind: notFound } : { kind: "github-unavailable", message: error.message };
 }
-

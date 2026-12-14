@@ -1,6 +1,6 @@
 import { Quiz } from "./Quiz.tsx";
 import { Build } from "./Build.tsx";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type {
   Claim,
   CodeReference,
@@ -12,6 +12,7 @@ import type {
 import { call, repoPath, type PullRequest } from "./api.ts";
 
 type Reading = { check?: RevisionCheck | null; explanation: ExplanationFile | null; coverage: Coverage | null };
+const Verdicts = createContext<RevisionCheck["claims"]>([]);
 const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
 
 export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
@@ -33,6 +34,11 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
   const revision = data?.explanation?.revisions.at(-1);
   return (
     <>
+      {data?.explanation && (
+        <a className="save-file" href={path + "/explanation/file"} download>
+          Save file ↓
+        </a>
+      )}
       <Build path={path} reload={() => reload((n) => n + 1)} />
       {error && (
         <p role="alert" className="error">
@@ -62,16 +68,18 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
 export function RevisionView({
   path,
   revision: r,
+  verdicts = [],
   coverage,
 }: {
   path: string;
   revision: Revision;
+  verdicts?: RevisionCheck["claims"];
   coverage: Coverage | null;
 }) {
   const claims = (items: Claim[]) => items.map((c) => <Evidence key={c.id} claim={c} path={path} />);
   const missed = coverage?.changedFiles.filter((f) => !coverage.coveredFiles.includes(f));
   return (
-    <>
+    <Verdicts.Provider value={verdicts}>
       <p className="meta">
         Revision {r.number} · <code>{r.commit.slice(0, 7)}</code> · {r.builder.agent} / {r.builder.model}
       </p>
@@ -176,7 +184,7 @@ export function RevisionView({
           />
         </section>
       )}
-    </>
+    </Verdicts.Provider>
   );
 }
 
@@ -190,6 +198,9 @@ export function Evidence({ path, claim }: { path: string; claim: Claim }) {
 }
 
 function Sources({ path, claim, expanded = false }: { path: string; claim: Claim; expanded?: boolean }) {
+  const failed = useContext(Verdicts).find((item) => item.id === claim.id && !item.passed);
+  if (failed) return <div className="error">Failed Check · {failed.reasons.join(" ")}</div>;
+  if (!path) return <div className="muted">Code unavailable</div>;
   return claim.references.map((ref, i) => <Snippet key={i} path={path} source={ref} expanded={expanded} />);
 }
 
