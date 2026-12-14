@@ -8,7 +8,7 @@ import type { PullRequestDetail } from "../src/server/domain/github.js";
 import type { BuildInput, BuilderGateway } from "../src/server/gateways/builder.gateway.js";
 import type { MapGitHubGateway } from "../src/server/gateways/map-github.gateway.js";
 import { err, ok } from "../src/server/lib/result.js";
-import type { MapComponent, MapMerge } from "../src/shared/codebase-map.js";
+import { relationId, type MapComponent, type MapMerge } from "../src/shared/codebase-map.js";
 import type { Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
 import { startAgentWatch, stopAll } from "./support/harness.js";
@@ -121,6 +121,11 @@ it("Checks a Revision's map component references and folds only the Checked merg
 });
 
 it("derives before–after application slides at app and service levels from a single Checked map", async () => {
+  const workerCall = { sourceId: SEARCH_ID, targetId: RUN_ID, kind: "calls" } as const;
+  const actionOrder = [
+    relationId({ ...workerCall, targetId: WORKER_ID }),
+    relationId({ sourceId: SEARCH_ID, targetId: "infra.tf#Worker", kind: "depends-on" }),
+  ];
   const { app, github, head, base } = await fixture({
     async buildMap(input) { return mapGraph(input.commit); },
     async build(input) {
@@ -134,11 +139,14 @@ it("derives before–after application slides at app and service levels from a s
         { mapCommit: base, levelId: null, question: "Which services change?", componentIds: [API_ID, WORKER_ID],
           changes: [], claimIdsByElement: {} },
         { mapCommit: base, levelId: API_ID, question: "How does search build the page?",
-          componentIds: [SEARCH_ID, LEGACY_ID, MODERN_ID, WORKER_ID],
+          componentIds: [SEARCH_ID, LEGACY_ID, MODERN_ID, WORKER_ID, "infra.tf#Worker"],
+          actionOrder,
           changes: [
             { kind: "update-component", componentId: SEARCH_ID, references: [source("web.ts", head)] },
             { kind: "remove-component", componentId: LEGACY_ID },
             { kind: "add-component", component: component(head, MODERN_ID, "Modern query", "application-code", API_ID) },
+            { kind: "remove-relation", relation: workerCall },
+            { kind: "add-relation", relation: { ...workerCall, label: "Batch query", references: [source("web.ts", head, 1, 2)] } },
           ],
           claimIdsByElement: { [SEARCH_ID]: ["change"], [LEGACY_ID]: ["change"], [MODERN_ID]: ["change"] } },
         { mapCommit: base, levelId: WORKER_ID, question: "What size page reaches the worker?",
@@ -152,21 +160,65 @@ it("derives before–after application slides at app and service levels from a s
   expect((await app.post(MAP, {})).status).toBe(200);
   expect(await buildRevision(app, head)).toMatchObject({ state: "complete" });
   const response = await app.get(`${PR}/explanation`);
+  expect(response.body.check.fileOverview).toBeUndefined();
   const slides = response.body.check.diagrams[0].slides;
   expect(slides).toHaveLength(3);
   expect(slides[0]).toMatchObject({
     levelId: null,
     nodes: [{ id: API_ID, change: "changed" }, { id: WORKER_ID, change: "changed" }],
   });
-  expect(slides[1]).toMatchObject({ levelId: API_ID, nodes: [
+  expect(slides[1]).toMatchObject({ levelId: API_ID, actionOrder, nodes: [
     { id: SEARCH_ID, change: "changed", references: [source("web.ts", base)], afterReferences: [source("web.ts", head)], claimIds: ["change"] },
     { id: LEGACY_ID, change: "removed" },
     { id: MODERN_ID, change: "added" },
     { id: WORKER_ID, change: "changed" },
-  ] });
+    { id: "infra.tf#Worker", change: "unchanged" },
+  ], edges: expect.arrayContaining([{
+    id: relationId({ ...workerCall, targetId: WORKER_ID }),
+    label: "Batch query",
+    beforeLabel: "calls",
+    sourceId: SEARCH_ID,
+    targetId: WORKER_ID,
+    kind: "calls",
+    change: "changed",
+    claimIds: [],
+    references: [source("web.ts", base, 2)],
+    afterReferences: [source("web.ts", head, 1, 2)],
+  }]) });
   expect(slides[2]).toMatchObject({ levelId: WORKER_ID, nodes: [{ id: RUN_ID, change: "changed" }, { id: API_ID, change: "changed" }] });
-  const codeRef = new URLSearchParams({ file: "web.ts", commit: head, startLine: "1", endLine: "1" });
-  expect(await app.get(`${PR}/code?${codeRef}`)).toMatchObject({ status: 200, body: { text: expect.stringContaining("25") } });
+  const file = await app.get(`${PR}/explanation/file`);
+  const opened = await app.post("/api/explanations/open", file.body);
+  expect(opened.body.check.passed).toBe(true);
+  expect(opened.body.check.diagrams[0].slides[1].actionOrder).toEqual(actionOrder);
+  for (const [invalidOrder, problem] of [
+    [[relationId(workerCall)], "outside its slide"],
+    [[actionOrder[0], actionOrder[0]], "repeats a relation"],
+  ] as const) {
+    const invalid = structuredClone(file.body);
+    invalid.revisions[0].blocks[0].diagrams[1].actionOrder = invalidOrder;
+    const checked = await app.post(`${PR}/explanation/check`, invalid);
+    expect(checked).toMatchObject({
+      status: 200,
+      body: { passed: false, checks: [{ problems: expect.arrayContaining([expect.stringContaining(problem)]) }] },
+    });
+  }
+  for (const path of [PR, `/api/explanations/open/${opened.body.importId}`]) {
+    const code = (reference: ReturnType<typeof source>) => app.get(`${path}/code?${codeQuery(reference)}`);
+    expect(await code(source("web.ts", base))).toMatchObject({ status: 200, body: { text: expect.stringContaining("10") } });
+    expect(await code(source("web.ts", head))).toMatchObject({ status: 200, body: { text: expect.stringContaining("25") } });
+    expect(await code(source("web.ts", base, 2))).toMatchObject({ status: 200, body: { text: "export class Api {}" } });
+    expect(await code(source("web.ts", head, 1, 2))).toMatchObject({ status: 200, body: { text: AFTER.trimEnd() } });
+    expect(await code(source("infra.tf", base))).toMatchObject({ status: 200, body: { text: FILES["infra.tf"].trimEnd() } });
+    expect(await code(source("web.ts", base, 1, 2))).toMatchObject({ status: 404, body: { error: { code: "code-not-found" } } });
+    expect(await code(source("pipeline.sql", base))).toMatchObject({ status: 404, body: { error: { code: "code-not-found" } } });
+  }
+
+  const invalidFile = file.body;
+  invalidFile.revisions[0].blocks[0].claims[0].references[0].endLine = 90;
+  const invalidImport = await app.post("/api/explanations/open", invalidFile);
+  expect(invalidImport.body.check.passed).toBe(false);
+  expect(await app.get(`/api/explanations/open/${invalidImport.body.importId}/code?${codeQuery(source("infra.tf", base))}`))
+    .toMatchObject({ status: 404, body: { error: { code: "code-not-found" } } });
   github.merge();
   const folded = await app.get(MAP);
   expect(folded.body.map.components.some(({ id }: MapComponent) => id === LEGACY_ID)).toBe(false);
@@ -185,8 +237,12 @@ async function buildRevision(app: Awaited<ReturnType<typeof startAgentWatch>>, s
   return progress;
 }
 
-function source(file: string, commit: string) {
-  return { file, commit, startLine: 1, endLine: 1 };
+function source(file: string, commit: string, startLine = 1, endLine = startLine) {
+  return { file, commit, startLine, endLine };
+}
+
+function codeQuery({ file, commit, startLine, endLine }: ReturnType<typeof source>) {
+  return new URLSearchParams({ file, commit, startLine: String(startLine), endLine: String(endLine) });
 }
 
 function component(commit: string, id: string, name: string, kind: MapComponent["kind"], parentId: string | null): MapComponent {
@@ -205,8 +261,8 @@ function mapGraph(commit: string) {
       component(commit, "pipeline.sql#Learners", "Learners", "data-flow", null),
     ],
     relations: [
-      { sourceId: API_ID, targetId: "infra.tf#Worker", kind: "depends-on", references: [source("web.ts", commit)] },
-      { sourceId: SEARCH_ID, targetId: RUN_ID, kind: "calls", references: [source("web.ts", commit)] },
+      { sourceId: SEARCH_ID, targetId: "infra.tf#Worker", kind: "depends-on", references: [source("web.ts", commit)] },
+      { sourceId: SEARCH_ID, targetId: RUN_ID, kind: "calls", references: [source("web.ts", commit, 2)] },
     ],
   };
 }

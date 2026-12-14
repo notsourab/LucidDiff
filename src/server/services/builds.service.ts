@@ -15,6 +15,7 @@ import type { BuilderSettings, FileBuilderSettingsRepository } from "../reposito
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import type { CheckService } from "./check.service.js";
 import type { OpenedExplanationsService } from "./opened-explanations.service.js";
+import { linkedGitHubIssue } from "./linked-issue.js";
 import { isPromotion, type PullRequestContext } from "./pull-request-context.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
@@ -203,6 +204,7 @@ export class BuildsService {
       const signal = this.shutdown.signal;
       const plan = await this.plan(target, fullRebuild ? null : revisions.at(-1) ?? null);
       const map = await this.mapSnapshot?.(repo.id, repo.baseBranch, pullRequest.baseSha);
+      const linkedIssue = await linkedGitHubIssue(this.github, repo.id, pullRequest.description);
       const revision = await withGitWorktree({
         repository: repo.id,
         clonePath: settings.clonePaths[repo.id.toLowerCase()] ?? null,
@@ -215,6 +217,7 @@ export class BuildsService {
         const returned = await this.builder.build({
           procedure: map ? BUILD_PROCEDURE + CHANGE_DIAGRAMS_PROCEDURE : BUILD_PROCEDURE,
           ...(map ? { map } : {}),
+          ...(linkedIssue ? { linkedIssue } : {}),
           repository: repo.id,
           pullRequest,
           baseBranch: repo.baseBranch,
@@ -227,6 +230,10 @@ export class BuildsService {
         const parsed = parseRevision(returned);
         if (!parsed || parsed.number !== revisionNumber || parsed.commit !== pullRequest.headSha) {
           throw new Error("The builder did not produce a valid Revision for the requested commit and number.");
+        }
+        if (linkedIssue) parsed.issue = linkedIssue;
+        else if (parsed.issue.source === "pr-description" || new URL(parsed.issue.url).hostname === "github.com") {
+          parsed.issue = { source: "pr-description", title: pullRequest.title, body: pullRequest.description };
         }
         for (const risk of parsed.risks) risk.challenged = false;
         const checked = await this.check.check(repo.id, pullRequest, parsed);

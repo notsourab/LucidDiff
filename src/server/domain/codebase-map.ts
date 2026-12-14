@@ -102,9 +102,16 @@ export function parseMapChange(value: unknown): MapChange | undefined {
     case "update-component": {
       const source = references(change.references);
       const { componentId, openWikiUrl } = change;
-      if (!onlyKeys(change, ["kind", "componentId", "references", "openWikiUrl"])
+      let values;
+      if (change.values !== undefined) {
+        const pair = record(change.values);
+        if (!pair || !onlyKeys(pair, ["before", "after"]) || !isText(pair.before) || !isText(pair.after)
+          || pair.before.length > 22 || pair.after.length > 22) return undefined;
+        values = { before: pair.before, after: pair.after };
+      }
+      if (!onlyKeys(change, ["kind", "componentId", "references", "openWikiUrl", "values"])
         || !isText(componentId) || !source || (openWikiUrl !== undefined && !webUrl(openWikiUrl))) return undefined;
-      return { kind: "update-component", componentId, references: source, ...(openWikiUrl && { openWikiUrl }) };
+      return { kind: "update-component", componentId, references: source, ...(values && { values }), ...(openWikiUrl && { openWikiUrl }) };
     }
     case "remove-component":
       return isText(change.componentId) && onlyKeys(change, ["kind", "componentId"]) ? { kind: "remove-component", componentId: change.componentId } : undefined;
@@ -183,12 +190,13 @@ export function stableMapGraph(next: MapGraph, previous: CodebaseMap | null): Ma
 
 export function parseDiagramSpec(value: unknown): import("../../shared/codebase-map.js").DiagramSpec | undefined {
   const input = record(value);
-  if (!input || !onlyKeys(input, ["mapCommit", "levelId", "question", "componentIds", "changes", "claimIdsByElement"])) return undefined;
-  const { mapCommit, levelId, question, componentIds, changes, claimIdsByElement } = input;
+  if (!input || !onlyKeys(input, ["mapCommit", "levelId", "question", "componentIds", "changes", "claimIdsByElement", "actionOrder"])) return undefined;
+  const { mapCommit, levelId, question, componentIds, changes, claimIdsByElement, actionOrder } = input;
   const claims = record(claimIdsByElement);
   if (typeof mapCommit !== "string" || !/^[a-f\d]{40}$/.test(mapCommit) || (levelId !== null && !isText(levelId))
     || !isText(question) || !Array.isArray(componentIds) || !componentIds.every(isText) || !componentIds.length
-    || !Array.isArray(changes) || !claims) return undefined;
+    || !Array.isArray(changes) || !claims
+    || (actionOrder !== undefined && (!Array.isArray(actionOrder) || !actionOrder.every(isText)))) return undefined;
   const parsed = changes.map(parseMapChange);
   if (!parsed.every((change) => change !== undefined) || new Set(componentIds).size !== componentIds.length) return undefined;
   const associations: [string, string[]][] = [];
@@ -196,7 +204,10 @@ export function parseDiagramSpec(value: unknown): import("../../shared/codebase-
     if (!Array.isArray(ids) || !ids.every(isText)) return undefined;
     associations.push([element, ids]);
   }
-  return { mapCommit, levelId, question, componentIds, changes: parsed, claimIdsByElement: Object.fromEntries(associations) };
+  return {
+    mapCommit, levelId, question, componentIds, changes: parsed, claimIdsByElement: Object.fromEntries(associations),
+    ...(actionOrder !== undefined ? { actionOrder } : {}),
+  };
 }
 
 function onlyKeys(object: Record<string, unknown>, fields: string[]) {

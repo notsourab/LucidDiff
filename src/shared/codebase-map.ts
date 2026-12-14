@@ -48,9 +48,11 @@ export interface CodebaseMapResponse {
   map: CodebaseMap | null;
 }
 
+interface ValueChange { before: string; after: string }
+
 export type MapChange =
   | { kind: "add-component"; component: MapComponent }
-  | { kind: "update-component"; componentId: string; references: CodeReference[]; openWikiUrl?: string }
+  | { kind: "update-component"; componentId: string; references: CodeReference[]; openWikiUrl?: string; values?: ValueChange }
   | { kind: "remove-component"; componentId: string }
   | { kind: "add-relation"; relation: MapRelation }
   | { kind: "remove-relation"; relation: Pick<MapRelation, "sourceId" | "targetId" | "kind"> };
@@ -64,6 +66,8 @@ export interface DiagramSpec {
   changes: MapChange[];
   /** Maps component IDs or relation IDs to supporting claims in this Block. */
   claimIdsByElement: Record<string, string[]>;
+  /** Relations in action order, using their IDs as drawn on this slide. */
+  actionOrder?: string[];
 }
 
 export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
@@ -71,6 +75,9 @@ export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
 export interface DiagramNode extends MapComponent {
   change: ChangeMark;
   claimIds: string[];
+  values?: ValueChange;
+  previousPath?: string;
+  fileStats?: { additions: number; deletions: number };
   afterReferences?: CodeReference[];
 }
 
@@ -78,15 +85,19 @@ export interface DiagramEdge extends MapRelation {
   id: string;
   change: ChangeMark;
   claimIds: string[];
+  afterReferences?: CodeReference[];
+  beforeLabel?: string;
 }
 
 export interface DiagramView {
+  fileOverview?: boolean;
   kind: ComponentKind;
   levelId: string | null;
   levelName: string;
   question: string;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
+  actionOrder?: string[];
 }
 
 export const relationId = ({ sourceId, targetId, kind }: Pick<MapRelation, "sourceId" | "targetId" | "kind">) =>

@@ -82,7 +82,7 @@ export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServi
     .on("POST", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation/check", async (request) => {
       const number = Number(request.params.number);
       if (!positiveInteger(number)) return invalidPullRequest();
-      const explanation = parseExplanation(await request.json());
+      const explanation = parseExplanation(await request.json(32 * 1024 * 1024));
       if (!explanation) return errorReply(400, "invalid-explanation", "Expected an agentWatch Explanation file");
       const result = await explanations.check(repoParam(request), number, explanation);
       return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);

@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "src/client",
   plugins: [react()],
+  worker: { format: "es" },
   build: {
     outDir: "../../dist/client",
     emptyOutDir: true,

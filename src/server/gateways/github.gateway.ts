@@ -1,3 +1,4 @@
+import type { IssueSnapshot } from "../../shared/explanation.js";
 import type { GitHubError, GitHubRepository, PullRequest, PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import type { Result } from "../lib/result.js";
 
@@ -21,6 +22,7 @@ export interface CommitComparison {
  */
 export interface GitHubGateway {
   getRepository(id: string): Promise<Result<GitHubRepository, GitHubError>>;
+  getIssue?(repositoryId: string, number: number): Promise<Result<Extract<IssueSnapshot, { source: "issue" }>, GitHubError>>;
   getPullRequest(repositoryId: string, pullRequest: number): Promise<Result<PullRequestDetail, GitHubError>>;
   /** The PR's commits ordered oldest first. */
   getPullRequestCommits(repositoryId: string, pullRequest: number): Promise<Result<string[], GitHubError>>;

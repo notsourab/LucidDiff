@@ -71,7 +71,7 @@ describe.each(cases)("$kind diagram", (recorded) => {
         slides: [{
           kind: recorded.kind, question: recorded.question,
           nodes: [
-            { change: "changed", references: [source(recorded.path, base)], afterReferences: [source(recorded.path, head)], claimIds: ["outcome"] },
+            { change: "changed", values: { before: "small", after: "large" }, references: [source(recorded.path, base)], afterReferences: [source(recorded.path, head)], claimIds: ["outcome"] },
             { change: "changed" },
           ],
           edges: [{ kind: recorded.relation, change: "added", claimIds: ["outcome"] }],
@@ -123,7 +123,7 @@ function revision(input: BuildInput, recorded: Case): Revision {
         mapCommit: pr.baseSha, levelId: ids.root, question: recorded.question,
         componentIds: [ids.primary, ids.secondary],
         changes: [
-          { kind: "update-component", componentId: ids.primary, references },
+          { kind: "update-component", componentId: ids.primary, values: { before: "small", after: "large" }, references },
           { kind: "add-relation", relation },
         ],
         claimIdsByElement: { [ids.primary]: ["outcome"], [relationId(relation)]: ["outcome"] },

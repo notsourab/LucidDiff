@@ -2,7 +2,7 @@ export interface ApiRequest {
   params: Record<string, string>;
   query: URLSearchParams;
   /** The parsed JSON body; rejects with a 400 ApiError when it is not JSON. */
-  json(): Promise<unknown>;
+  json(maxBytes?: number): Promise<unknown>;
 }
 
 export interface ApiReply {

@@ -1,17 +1,24 @@
+import type { SessionRevision } from "./Build.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExplanationFile, RevisionCheck } from "../shared/explanation.ts";
 import { call } from "./api.ts";
-import { RevisionView } from "./Reader.tsx";
+import { RevisionView, VisualExplanation } from "./Reader.tsx";
 
 type Preview = {
   explanation: ExplanationFile;
   importId: string | null;
   checks: (RevisionCheck & { revision: number })[];
   warning: string | null;
-  outOfDate: boolean;
+  pullRequest: { headSha: string } | null;
 };
 
-export function OpenFile({ onClose }: { onClose: () => void }) {
+export function OpenFile({
+  onClose,
+  session,
+}: {
+  onClose: (changed: boolean) => void;
+  session: SessionRevision | null;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [preview, show] = useState<Preview>();
@@ -19,21 +26,28 @@ export function OpenFile({ onClose }: { onClose: () => void }) {
   const [error, fail] = useState("");
   const [dragging, drag] = useState(false);
   const request = useRef(0);
-  const open = useCallback(async (file: File) => {
+  const open = useCallback(async (file: File | SessionRevision) => {
     const id = ++request.current;
     fail("");
     show(undefined);
     dialog.current?.showModal();
     try {
-      const body: unknown = JSON.parse(await file.text());
-      const result = await call<Preview>("POST", "/api/explanations/open", body);
+      if (file instanceof File && file.size > 32 * 1024 * 1024)
+        throw new Error("Explanation files can be up to 32 MiB.");
+      const result =
+        file instanceof File
+          ? await call<Preview>("POST", "/api/explanations/open", JSON.parse(await file.text()))
+          : await call<Preview>("GET", "/api/explanations/open/" + encodeURIComponent(file.importId));
       if (id !== request.current) return;
-      select(result.explanation.revisions.length - 1);
+      select(file instanceof File ? result.explanation.revisions.length - 1 : file.revision - 1);
       show(result);
     } catch (e) {
       if (id === request.current) fail(e instanceof SyntaxError ? "Choose a JSON Explanation file." : String(e));
     }
   }, []);
+  useEffect(() => {
+    if (session) void open(session);
+  }, [session, open]);
   useEffect(() => {
     function over(e: DragEvent) {
       if (!e.dataTransfer?.types.includes("Files")) return;
@@ -84,7 +98,7 @@ export function OpenFile({ onClose }: { onClose: () => void }) {
         onClose={() => {
           request.current++;
           show(undefined);
-          onClose();
+          onClose(!session && !!preview && !preview.warning);
         }}
       >
         <div className="list-heading">
@@ -107,7 +121,9 @@ export function OpenFile({ onClose }: { onClose: () => void }) {
                 {preview.warning}
               </p>
             )}
-            {preview.outOfDate && <p>Out of date · newer commits since this Revision</p>}
+            {preview.pullRequest && revision.commit !== preview.pullRequest.headSha && (
+              <p>Out of date · newer commits since this Revision</p>
+            )}
             <select aria-label="Revision" value={selected} onChange={(e) => select(Number(e.target.value))}>
               {file.revisions.map((r, index) => (
                 <option key={r.number} value={index}>
@@ -120,12 +136,20 @@ export function OpenFile({ onClose }: { onClose: () => void }) {
                 {problem}
               </p>
             ))}
+            {check?.passed && preview.importId && (
+              <VisualExplanation
+                key={`diagram-${revision.number}`}
+                revision={revision}
+                check={check}
+                repo={file.repository}
+                path={"/api/explanations/open/" + preview.importId}
+              />
+            )}
             <RevisionView
               key={revision.number}
               path={preview.importId && check ? "/api/explanations/open/" + preview.importId : ""}
               revision={revision}
               coverage={check?.coverage ?? null}
-              repo={file.repository}
               diagrams={check?.passed ? check.diagrams : []}
               verdicts={check?.claims ?? []}
             />

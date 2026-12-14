@@ -85,7 +85,8 @@ test("checks a PR snapshot using paginated changed paths, commit IDs and file co
     [`api --paginate --slurp ${repo}/pulls/101/commits?per_page=100`]: [[{ sha: old }], [{ sha: head }]],
     [`api --paginate --slurp ${repo}/pulls/101/files?per_page=100`]: [
       [{ filename: "src/learners/search.ts", previous_filename: "src/learners/find.ts" }],
-      [{ filename: "test/learners/search.test.ts" }],
+      [{ filename: "test/learners/search.test.ts", status: "added", additions: 5, deletions: 0 },
+        { filename: "src/previous-search.ts", status: "removed", additions: 0, deletions: 6 }],
     ],
     [`api ${repo}/compare/${base}...${old}?per_page=1`]: { files: [{ filename: "src/learners/find.ts" }] },
     [`api -H Accept: application/vnd.github.object+json ${repo}/contents/src/learners/search.ts?ref=${head}`]: {
@@ -109,7 +110,11 @@ test("checks a PR snapshot using paginated changed paths, commit IDs and file co
 
   expect(await app.post(path, sample)).toMatchObject({
     status: 200,
-    body: { passed: true, checks: [{ coverage: { ratio: 0.5 } }] },
+    body: { passed: true, checks: [{ coverage: { ratio: 1 / 3 }, fileOverview: [{ nodes: [
+      { id: "src/learners/search.ts", change: "changed", previousPath: "src/learners/find.ts" },
+      { id: "test/learners/search.test.ts", change: "added", fileStats: { additions: 5, deletions: 0 } },
+      { id: "src/previous-search.ts", change: "removed", fileStats: { additions: 0, deletions: 6 } },
+    ] }] }] },
   });
 
   const document = structuredClone(sample);

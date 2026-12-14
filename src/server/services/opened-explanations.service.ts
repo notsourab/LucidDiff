@@ -66,12 +66,21 @@ export class OpenedExplanationsService {
       }
     }
 
+    // Previews only need to live for this process. Bound memory when many files are opened.
+    if(this.opened.size >= 12) {
+      const oldest=this.opened.keys().next().value;
+      if(oldest) this.opened.delete(oldest);
+    }
     this.opened.set(importId, view);
     return view;
   }
 
+  get(importId: string): OpenedExplanation | undefined {
+    return this.opened.get(importId);
+  }
+
   checkedAtHead(repository: string, pullRequest: number, head: string): OpenedRevision | undefined {
-    for (const { importId, explanation, checks } of this.opened.values()) {
+    for (const { importId, explanation, checks } of [...this.opened.values()].reverse()) {
       if (explanation.repository.toLowerCase() !== repository.toLowerCase() || explanation.pullRequest !== pullRequest
         || checks.length === 0 || !checks.every(({ passed }) => passed)) continue;
       const revision = explanation.revisions.findLast(({ commit }) => commit === head);

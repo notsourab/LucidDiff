@@ -14,8 +14,9 @@ code excerpts in the Revision.
 
 ## Find what was asked
 
-Follow the Issue links in the PR's description using your read-only tracker tools. If a linked Issue is accessible,
-record its title, body and URL with issue.source set to "issue". Otherwise use the PR title and description and
+Use the supplied linkedIssue snapshot when present. Otherwise try explicit links to other trackers in the PR's
+description using any available read-only tracker tools. If an Issue is accessible, record its title, body
+and URL with issue.source set to "issue". If you cannot reach an Issue, use the PR title and description and
 set issue.source to "pr-description". Compare what was asked with what the committed PR delivers. List each
 Out-of-scope change factually. Set mixedPurpose to true when the changes serve multiple unrelated purposes.
 
@@ -49,8 +50,11 @@ Revision, preserve the IDs and evidence of claims that still hold, and update on
 Retire claims that are no longer true or whose evidence no longer belongs to the PR. Return the entire updated
 Revision so all of its claims can be Checked together. Without a previous Revision, explain the full PR.
 
-Include a short optional Quiz when a few questions would help the Reviewer. Ground each answer with the same
-kind of references as other claims.
+Include an optional Quiz. Aim for 3 to 5 distinct questions when the evidence supports them. Ask the Reviewer
+to predict behavior, trace a dependency, spot a failure mode, or identify a gap in test coverage. Give each
+question a unique ID, plausible alternatives, one correct answer, and an explanation citing the specific code
+that establishes it. Vary the position of the correct answer. Use fewer questions or an empty array when the
+change is too small to support distinct questions. Avoid repetition and trivia.
 
 ## Return one JSON Revision
 

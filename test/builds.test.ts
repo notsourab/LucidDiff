@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { PullRequestDetail } from "../src/server/domain/github.js";
 import type { BuildInput, BuilderGateway } from "../src/server/gateways/builder.gateway.js";
 import { err, ok } from "../src/server/lib/result.js";
-import type { Revision } from "../src/shared/explanation.js";
+import type { IssueSnapshot, Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
 import { startAgentWatch, stopAll, type TestAgentWatch } from "./support/harness.js";
 
@@ -87,6 +87,80 @@ process.stdout.write(${JSON.stringify(preset.executable)} === "claude"
     builder: { agent: preset.agent, model: preset.model },
     risks: [{ id: "request-deadline", challenged: true }],
   }]);
+});
+
+it("runs a custom Build and Challenge without forwarding credentials from the server environment", async () => {
+  const canaries = ["OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "AGENTWATCH_TEST_CREDENTIAL"];
+  for (const key of canaries) vi.stubEnv(key, "synthetic-credential-canary");
+  const command = ["node", "-e", `
+const { readFileSync } = require("node:fs");
+const canaries = ${JSON.stringify(canaries)};
+if (!process.env.PATH || canaries.some((key) => key in process.env)) process.exit(2);
+const input = JSON.parse(readFileSync(0, "utf8"));
+if (input.risk) {
+  process.stdout.write(JSON.stringify({ refuted: false }));
+} else {
+  const head = input.pullRequest.headSha;
+  process.stdout.write(JSON.stringify({
+    number: input.revisionNumber,
+    commit: head,
+    builder: { agent: "Custom fixture", model: "Test" },
+    issue: { source: "pr-description", title: "Search", body: "Increase page size" },
+    asked: "Show more results",
+    delivered: [],
+    outOfScope: [],
+    uncertainty: [],
+    risks: [{
+      id: "request-deadline", text: "Larger pages may exceed the request deadline.", severity: "high", challenged: false,
+      references: [{ file: "search.ts", commit: head, startLine: 1, endLine: 1 }],
+    }],
+    blocks: [],
+    unappliedSuggestions: { count: 0, links: [] },
+    quiz: [],
+  }));
+}`];
+  const { app, clone, headSha } = await setup();
+  expect(await app.put(BUILDER_SETTINGS, { preset: "custom", command, clonePaths: { "acme/pathways": clone } }))
+    .toMatchObject({ status: 200 });
+
+  await buildRevision(app, headSha, 1);
+  expect((await app.get(`${PR}/explanation`)).body.explanation.revisions).toMatchObject([{
+    builder: { agent: "Custom fixture", model: "Test" },
+    risks: [{ id: "request-deadline", challenged: true }],
+  }]);
+});
+
+it("supplies a linked GitHub Issue to the builder and preserves the PR-description fallback", async () => {
+  const issue = {
+    source: "issue", title: "Increase the learner search page size",
+    body: "Return 25 learners at a time.",
+    url: "https://github.com/acme/pathways/issues/72",
+  } as const;
+  const { app, github, headSha } = await setup({
+    async build(input) {
+      const revision = cannedRevision(input);
+      if (input.revisionNumber === 1 && input.linkedIssue?.url !== issue.url) {
+        throw new Error("The builder did not receive the linked Issue.");
+      }
+      if (input.revisionNumber === 2 && input.linkedIssue) {
+        throw new Error("An unrelated Issue was forwarded.");
+      }
+      return revision;
+    },
+  });
+  github.issues.set("acme/pathways#72", issue);
+  github.issues.set("acme/private#17", { ...issue, url: "https://github.com/acme/private/issues/17" });
+  github.issues.set("acme/pathways#90", { ...issue, url: "https://github.com/acme/pathways/issues/90" });
+  github.issues.set("acme/pathways#91", { ...issue, url: "https://github.com/acme/pathways/issues/91" });
+  github.pr.description = "See #90 for related context. Closes acme/pathways#72.";
+  await buildRevision(app, headSha, 1);
+  expect((await app.get(`${PR}/explanation`)).body.explanation.revisions[0].issue).toEqual(issue);
+
+  github.pr.description = "See #90 for related context. Closes acme/private#17. Closes #999.\n```md\nFixes #91\n```";
+  await buildRevision(app, headSha, 2, true);
+  expect((await app.get(`${PR}/explanation`)).body.explanation.revisions[1].issue).toEqual({
+    source: "pr-description", title: github.pr.title, body: github.pr.description,
+  });
 });
 
 it("estimates before Refresh, reports its progress and saves a Checked Revision for the exact head", async () => {
@@ -327,6 +401,13 @@ class BuildGitHub extends FakeGitHub {
   }
 
   readonly pr: PullRequestDetail;
+  readonly issues = new Map<string, Extract<IssueSnapshot, { source: "issue" }>>();
+
+  async getIssue(repository: string, number: number) {
+    const issue = this.issues.get(`${repository}#${number}`);
+    return issue ? ok(issue) : err({ kind: "not-found" as const });
+  }
+
 
   advance() {
     if (!this.nextSha) throw new Error("The fixture does not have a second commit.");

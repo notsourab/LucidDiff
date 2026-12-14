@@ -27,7 +27,7 @@ export function History({
   current: number;
   select: (n: number) => void;
 }) {
-  const [from, choose] = useState(revisions.find((r) => r.number !== current)?.number);
+  const [from, choose] = useState(revisions.findLast((r) => r.number !== current)?.number);
   const [result, show] = useState<Difference>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -52,7 +52,14 @@ export function History({
       <div className="history">
         <label>
           Reading
-          <select value={current} onChange={(e) => select(Number(e.target.value))}>
+          <select
+            value={current}
+            onChange={(e) => {
+              const target = Number(e.target.value);
+              if (target === from) choose(current);
+              select(target);
+            }}
+          >
             {options}
           </select>
         </label>
@@ -83,13 +90,13 @@ export function History({
             <p>No changes to the Explanation.</p>
           )}
           {result.removed.map((item) => (
-            <Delta key={item.id} item={item} added={false} />
+            <Delta key={item.section + item.id} item={item} added={false} />
           ))}
           {result.added.map((item) => (
-            <Delta key={item.id} item={item} added />
+            <Delta key={item.section + item.id} item={item} added />
           ))}
           {result.changed.map(({ before, after }) => (
-            <div key={after.id}>
+            <div key={after.section + after.id}>
               <Delta item={before} added={false} />
               <Delta item={after} added />
             </div>

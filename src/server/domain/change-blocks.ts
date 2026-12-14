@@ -1,7 +1,7 @@
 import type { Revision } from "../../shared/explanation.js";
 
-const TERRAFORM_FILE = /\.(?:tf|tfvars)(?:\.json)?$/i;
-const DATA_FILE = /\.(?:sql|cypher|cql|prisma)$/i;
+export const TERRAFORM_FILE = /\.(?:tf|tfvars)(?:\.json)?$/i;
+export const DATA_FILE = /\.(?:sql|cypher|cql|prisma)$/i;
 
 /** Fresh Builds account for recognizable specialist files with dedicated, grounded Blocks. */
 export function checkChangeBlocks(revision: Revision, changedFiles: string[], description: string): void {

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import type { IssueSnapshot } from "../../shared/explanation.js";
 import type {
   GitHubError, GitHubRepository, PullRequest, PullRequestDetail, PullRequestFile, PullRequestState,
 } from "../domain/github.js";
@@ -63,12 +64,17 @@ interface RestPullRequest {
   head: { ref: string; sha: string; repo?: { full_name: string } | null };
   updated_at: string;
   merged_at: string | null;
+  merge_commit_sha?: string | null;
+  commits?: number;
   body: string | null;
 }
 
 interface RestChangedFile {
   filename: string;
   previous_filename?: string;
+  status?: string;
+  additions?: number;
+  deletions?: number;
   patch?: string;
 }
 
@@ -79,10 +85,22 @@ interface RestContents {
   submodule_git_url?: string;
 }
 
+interface RestComparison {
+  status: string;
+  total_commits: number;
+  files?: RestChangedFile[];
+  commits: { sha: string }[];
+}
+
 function changedFile(file: RestChangedFile): PullRequestFile {
+  const { additions, deletions } = file;
+  const stats = additions !== undefined && Number.isSafeInteger(additions) && additions >= 0
+    && deletions !== undefined && Number.isSafeInteger(deletions) && deletions >= 0 ? { additions, deletions } : undefined;
   return {
     path: file.filename,
     ...(file.previous_filename === undefined ? {} : { previousPath: file.previous_filename }),
+    ...(file.status === "added" || file.status === "removed" ? { status: file.status } : {}),
+    ...(stats ? { stats } : {}),
     ...(file.patch === undefined ? {} : { patch: file.patch }),
   };
 }
@@ -102,6 +120,19 @@ export class GhCliGateway implements GitHubGateway {
     if (!result.ok) return result;
     const repo = result.value;
     return ok({ id: repo.nameWithOwner, url: repo.url, defaultBranch: repo.defaultBranchRef?.name ?? "main" });
+  }
+
+  async getIssue(
+    repositoryId: string, number: number,
+  ): Promise<Result<Extract<IssueSnapshot, { source: "issue" }>, GitHubError>> {
+    const result = await this.json<{ title: string; body: string | null; html_url: string; pull_request?: object }>([
+      "api", `repos/${repositoryId}/issues/${number}`,
+    ]);
+    if (!result.ok) return result;
+    const issue = result.value;
+    // GitHub's Issues endpoint also returns pull requests.
+    if (issue.pull_request) return err({ kind: "not-found" });
+    return ok({ source: "issue", title: issue.title, body: issue.body ?? "", url: issue.html_url });
   }
 
   async getPullRequest(repositoryId: string, pullRequest: number): Promise<Result<PullRequestDetail, GitHubError>> {
@@ -131,11 +162,50 @@ export class GhCliGateway implements GitHubGateway {
     const endpoint = `repos/${repositoryId}/pulls/${pullRequest}/commits?per_page=100`;
     const result = await this.json<{ sha: string }[][]>(["api", "--paginate", "--slurp", endpoint]);
     if (!result.ok) return result;
-    const commits = result.value.flat();
-    if (commits.length >= 250) {
-      return err({ kind: "unavailable", message: "GitHub may have truncated the PR's commit list" });
+    const commits = result.value.flat().map(({ sha }) => sha);
+    if (commits.length < 250) return ok(commits);
+    return this.completeCommitList(repositoryId, pullRequest, commits);
+  }
+
+  private async completeCommitList(
+    repositoryId: string, pullRequest: number, known: string[],
+  ): Promise<Result<string[], GitHubError>> {
+    const root = `repos/${repositoryId}`;
+    const snapshot = await this.json<RestPullRequest>(["api", `${root}/pulls/${pullRequest}`]);
+    if (!snapshot.ok) return snapshot;
+    const pr = snapshot.value;
+    if (pr.commits === known.length && known.at(-1) === pr.head.sha) return ok(known);
+
+    const current = await this.comparisonCommits(root, pr.base.sha, pr.head.sha, known);
+    if (current.ok && current.value) return ok(current.value);
+    if (pr.merged_at && pr.merge_commit_sha) {
+      // The current Base branch may already include the source commits of a merged PR.
+      const merge = await this.json<{ parents: { sha: string }[] }>([
+        "api", `${root}/commits/${pr.merge_commit_sha}`,
+      ]);
+      if (!merge.ok) return merge;
+      const priorBase = merge.value.parents[0]?.sha;
+      if (priorBase && priorBase !== pr.base.sha) {
+        const original = await this.comparisonCommits(root, priorBase, pr.head.sha, known);
+        if (!original.ok) return original;
+        if (original.value) return ok(original.value);
+      }
     }
-    return ok(commits.map(({ sha }) => sha));
+    if (!current.ok) return current;
+    return err({ kind: "unavailable", message: "GitHub did not provide a complete commit list for this PR" });
+  }
+
+  private async comparisonCommits(
+    root: string, base: string, head: string, known: string[],
+  ): Promise<Result<string[] | null, GitHubError>> {
+    const compared = await this.json<RestComparison[]>([
+      "api", "--paginate", "--slurp", `${root}/compare/${base}...${head}?per_page=100`,
+    ]);
+    if (!compared.ok) return compared;
+    const commits = compared.value.flatMap((page) => page.commits.map(({ sha }) => sha));
+    const unique = new Set(commits);
+    return ok(unique.size === compared.value[0]?.total_commits && commits.at(-1) === head
+      && known.every((commit) => unique.has(commit)) ? commits : null);
   }
 
   async getChangedFiles(
@@ -169,12 +239,7 @@ export class GhCliGateway implements GitHubGateway {
 
   async compareCommits(repositoryId: string, before: string, after: string): Promise<Result<CommitComparison, GitHubError>> {
     const endpoint = `repos/${repositoryId}/compare/${before}...${after}?per_page=100`;
-    const response = await this.json<{
-      status: string;
-      total_commits: number;
-      files?: RestChangedFile[];
-      commits: { sha: string }[];
-    }[]>(["api", "--paginate", "--slurp", endpoint]);
+    const response = await this.json<RestComparison[]>(["api", "--paginate", "--slurp", endpoint]);
     if (!response.ok) return response;
     const first = response.value[0];
     if (first && first.status !== "ahead") return ok({ descendant: false, files: [], commits: [] });
