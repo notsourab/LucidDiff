@@ -451,3 +451,33 @@ a {
     flex-wrap: wrap;
   }
 }
+.build {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+.builder {
+  display: grid;
+  gap: 1rem;
+  max-width: 35rem;
+}
+.builder textarea {
+  border: 1px solid var(--line);
+  padding: 0.55rem;
+  border-radius: 6px;
+}
+.builder input,
+.builder textarea {
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+.settings section {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
