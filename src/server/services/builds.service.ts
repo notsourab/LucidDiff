@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ExplanationFile } from "../../shared/explanation.js";
+import type { ExplanationFile, Revision } from "../../shared/explanation.js";
 import { parseRevision } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
@@ -7,12 +7,13 @@ import type { BuilderGateway } from "../gateways/builder.gateway.js";
 import { withGitWorktree } from "../gateways/git-worktree.gateway.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { BUILD_PROCEDURE } from "../procedures/build.js";
-import type { FileBuilderSettingsRepository } from "../repositories/builder-settings.repository.js";
+import { CHALLENGE_PROCEDURE } from "../procedures/challenge.js";
+import type { BuilderSettings, FileBuilderSettingsRepository } from "../repositories/builder-settings.repository.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import type { CheckService } from "./check.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
-type BuildState = "preparing" | "building" | "checking" | "complete" | "failed" | "skipped";
+type BuildState = "preparing" | "building" | "checking" | "challenging" | "complete" | "failed" | "skipped";
 
 export interface BuildProgress {
   id: string;
@@ -138,7 +139,7 @@ export class BuildsService {
       const signal = this.shutdown.signal;
       const changedFiles = await this.github.getChangedFiles(repo.id, pullRequest, pullRequest.headSha);
       if (!changedFiles.ok) throw fromGitHub(changedFiles.error);
-      const returned = await withGitWorktree({
+      const revision = await withGitWorktree({
         repository: repo.id,
         clonePath: settings.clonePaths[repo.id.toLowerCase()] ?? null,
         headSha: pullRequest.headSha,
@@ -147,7 +148,7 @@ export class BuildsService {
       }, async (worktreePath) => {
         signal.throwIfAborted();
         progress.state = "building";
-        return this.builder.build({
+        const returned = await this.builder.build({
           procedure: BUILD_PROCEDURE,
           repository: repo.id,
           pullRequest,
@@ -158,16 +159,18 @@ export class BuildsService {
           worktreePath,
           signal,
         }, settings);
+        progress.state = "checking";
+        const parsed = parseRevision(returned);
+        if (!parsed || parsed.number !== revisionNumber || parsed.commit !== pullRequest.headSha) {
+          throw new Error("The builder did not produce a valid Revision for the requested commit and number.");
+        }
+        for (const risk of parsed.risks) risk.challenged = false;
+        const checked = await this.check.check(repo.id, pullRequest, parsed);
+        if (!checked.ok) throw fromGitHub(checked.error);
+        if (!checked.value.passed) throw new Error("The Revision failed its Check and was discarded.");
+        await this.challenge(parsed, repo.id, pullRequest, worktreePath, settings, progress);
+        return parsed;
       });
-      progress.state = "checking";
-      const revision = parseRevision(returned);
-      if (!revision || revision.number !== revisionNumber || revision.commit !== pullRequest.headSha) {
-        throw new Error("The builder did not produce a valid Revision for the requested commit and number.");
-      }
-      for (const risk of revision.risks) risk.challenged = false;
-      const checked = await this.check.check(repo.id, pullRequest, revision);
-      if (!checked.ok) throw fromGitHub(checked.error);
-      if (!checked.value.passed) throw new Error("The Revision failed its Check and was discarded.");
       signal.throwIfAborted();
       await this.explanations.save({
         schemaVersion: 1,
@@ -182,6 +185,46 @@ export class BuildsService {
         error: this.shutdown.signal.aborted ? "The Build stopped when agentWatch closed." :
           error instanceof Error ? error.message : "The Build failed.",
       });
+    }
+  }
+
+  private async challenge(
+    revision: Revision,
+    repository: string,
+    { number, headSha }: PullRequestDetail,
+    worktreePath: string,
+    settings: BuilderSettings,
+    progress: BuildProgress,
+  ): Promise<void> {
+    const highRisks = revision.risks.filter(({ severity }) => severity === "high");
+    if (!highRisks.length) return;
+    progress.state = "challenging";
+    const refuted = new Set<string>();
+    for (const risk of highRisks) {
+      const signal = this.shutdown.signal;
+      signal.throwIfAborted();
+      if (!this.builder.challenge) throw new Error("The configured builder cannot Challenge high-severity Risks.");
+      const outcome = await this.builder.challenge({
+        procedure: CHALLENGE_PROCEDURE,
+        repository,
+        pullRequest: { number, headSha },
+        risk,
+        model: settings.challengeModel,
+        worktreePath,
+        signal,
+      }, settings);
+      if (typeof outcome !== "object" || outcome === null || !("refuted" in outcome)
+        || typeof outcome.refuted !== "boolean") {
+        throw new Error("The builder did not produce a valid Challenge verdict.");
+      }
+      if (outcome.refuted) refuted.add(risk.id);
+      else risk.challenged = true;
+    }
+    revision.risks = revision.risks.filter(({ id }) => !refuted.has(id));
+    for (const { diagram } of revision.blocks) {
+      for (const item of [...diagram?.elements ?? [], ...diagram?.relations ?? []]) {
+        item.claimIds = item.claimIds.filter((id) => !refuted.has(id));
+      }
     }
   }
 
