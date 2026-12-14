@@ -77,7 +77,6 @@ interface BuilderCommand {
   executable: string;
   args: string[];
   name: string;
-  env?: NodeJS.ProcessEnv;
 }
 
 function builderCommand(settings: BuilderSettings, model: string | null): BuilderCommand {
@@ -89,7 +88,7 @@ function builderCommand(settings: BuilderSettings, model: string | null): Builde
     }
     case "claude-code":
       return {
-        executable: "claude", name: "Claude Code", env: localLoginEnvironment(),
+        executable: "claude", name: "Claude Code",
         args: [
           "--print", "--no-session-persistence", "--restricted", "--no-chrome", "--disable-slash-commands",
           "--strict-mcp-config", "--permission-mode", "dontAsk", "--output-format", "json",
@@ -99,7 +98,7 @@ function builderCommand(settings: BuilderSettings, model: string | null): Builde
       };
     case "codex":
       return {
-        executable: "codex", name: "Codex", env: localLoginEnvironment(),
+        executable: "codex", name: "Codex",
         args: [
           "-a", "never", "exec", "--ephemeral", "--sandbox", "read-only", "--ignore-user-config", "--ignore-rules",
           "-c", "features.hooks=false", "-c", "mcp_servers={}", "-c", 'web_search="disabled"', "--color", "never",
@@ -140,9 +139,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function runBuilder({ executable, args, name, env }: BuilderCommand, cwd: string, signal: AbortSignal, input: string): Promise<string> {
+function runBuilder({ executable, args, name }: BuilderCommand, cwd: string, signal: AbortSignal, input: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(executable, args, { cwd, signal, timeout: TIMEOUT, maxBuffer: MAX_OUTPUT, ...(env ? { env } : {}) }, (error, stdout) => {
+    const child = execFile(executable, args, { cwd, signal, timeout: TIMEOUT, maxBuffer: MAX_OUTPUT, env: localLoginEnvironment() }, (error, stdout) => {
       if (!error) return resolve(stdout);
       if (hasErrorCode(error, "ENOENT")) return reject(new Error(`${name} executable was not found on PATH.`));
       if (signal.aborted) return reject(new Error("The Build stopped before the builder finished."));

@@ -89,6 +89,47 @@ process.stdout.write(${JSON.stringify(preset.executable)} === "claude"
   }]);
 });
 
+it("runs a custom Build and Challenge without forwarding credentials from the server environment", async () => {
+  const canaries = ["OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "AGENTWATCH_TEST_CREDENTIAL"];
+  for (const key of canaries) vi.stubEnv(key, "synthetic-credential-canary");
+  const command = ["node", "-e", `
+const { readFileSync } = require("node:fs");
+const canaries = ${JSON.stringify(canaries)};
+if (!process.env.PATH || canaries.some((key) => key in process.env)) process.exit(2);
+const input = JSON.parse(readFileSync(0, "utf8"));
+if (input.risk) {
+  process.stdout.write(JSON.stringify({ refuted: false }));
+} else {
+  const head = input.pullRequest.headSha;
+  process.stdout.write(JSON.stringify({
+    number: input.revisionNumber,
+    commit: head,
+    builder: { agent: "Custom fixture", model: "Test" },
+    issue: { source: "pr-description", title: "Search", body: "Increase page size" },
+    asked: "Show more results",
+    delivered: [],
+    outOfScope: [],
+    uncertainty: [],
+    risks: [{
+      id: "request-deadline", text: "Larger pages may exceed the request deadline.", severity: "high", challenged: false,
+      references: [{ file: "search.ts", commit: head, startLine: 1, endLine: 1 }],
+    }],
+    blocks: [],
+    unappliedSuggestions: { count: 0, links: [] },
+    quiz: [],
+  }));
+}`];
+  const { app, clone, headSha } = await setup();
+  expect(await app.put(BUILDER_SETTINGS, { preset: "custom", command, clonePaths: { "acme/pathways": clone } }))
+    .toMatchObject({ status: 200 });
+
+  await buildRevision(app, headSha, 1);
+  expect((await app.get(`${PR}/explanation`)).body.explanation.revisions).toMatchObject([{
+    builder: { agent: "Custom fixture", model: "Test" },
+    risks: [{ id: "request-deadline", challenged: true }],
+  }]);
+});
+
 it("supplies a linked GitHub Issue to the builder and preserves the PR-description fallback", async () => {
   const issue = {
     source: "issue", title: "Increase the learner search page size",

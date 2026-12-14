@@ -6,6 +6,8 @@ Choose the preset under **Settings → Builder**. Leave the Build model empty to
 
 Choose **Custom command** to select another trusted local executable. Enter its name or absolute path followed by its arguments, one per line. The executable runs in the temporary worktree and receives one JSON object on standard input with the procedure and its context. It returns one JSON Revision, Codebase map, or Challenge verdict on standard output. The procedure identifies the requested object. An explicitly configured model is included as `model`, and Challenges always receive their own `model` value.
 
+Custom commands receive the same limited environment as the presets. Configure their login separately from agentWatch using the executable's own credential storage.
+
 ## Verify with a real PR
 
 1. Start with a new data directory, using `npm run build` and `npm start -- --data-dir <directory>`. Add PathwaysAI as a Watched repo and set its Base branch to `qa`.
