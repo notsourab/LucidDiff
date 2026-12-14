@@ -481,3 +481,31 @@ a {
   padding-top: 2rem;
   border-top: 1px solid var(--line);
 }
+.quiz summary {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+.quiz fieldset {
+  border: 0;
+  padding: 0.75rem 0;
+  min-width: 0;
+}
+.quiz legend {
+  font-weight: 600;
+}
+.quiz label {
+  display: flex;
+  gap: 0.5rem;
+  color: var(--text);
+  font-size: 1rem;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.quiz input {
+  accent-color: var(--accent);
+}
+.quiz fieldset > div {
+  border-left: 3px solid var(--accent);
+  padding: 0.75rem 1rem;
+  margin-top: 0.65rem;
+}
