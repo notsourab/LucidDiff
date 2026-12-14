@@ -21,7 +21,7 @@ export interface PullRequest {
   headSha: string;
   updatedAt: string;
   mergedAt: string | null;
-  explanation: { state: "not-yet-explained" };
+  explanation: { state: "not-yet-explained" | "explained"; revision?: number; commit?: string; newerCommits?: boolean };
 }
 
 export interface PullRequestList {

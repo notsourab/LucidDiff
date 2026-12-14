@@ -1,6 +1,7 @@
 import type { CodeReference, Coverage, ExplanationFile, RevisionCheck } from "../../shared/explanation.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail } from "../domain/github.js";
+import { compareRevisions, type RevisionDifference } from "../domain/revision-diff.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
@@ -12,6 +13,7 @@ export type ExplanationError = WatchedRepoError
   | { kind: "code-not-found" }
   | { kind: "explanation-pr-mismatch" }
   | { kind: "explanation-not-found" }
+  | { kind: "revision-not-found" }
   | { kind: "explanation-unreadable"; reason: string };
 
 export interface CheckedRevision extends RevisionCheck {
@@ -24,6 +26,8 @@ export interface ExplanationView {
   coverage: Coverage | null;
   check: CheckedRevision | null;
   checks: CheckedRevision[];
+  revision: number | null;
+  newerCommits: boolean;
 }
 
 export class ExplanationsService {
@@ -34,22 +38,36 @@ export class ExplanationsService {
     private readonly checker = new CheckService(github),
   ) {}
 
-  async get(repo: string, number: number): Promise<Result<ExplanationView, ExplanationError>> {
+  async get(repo: string, number: number, revisionNumber?: number): Promise<Result<ExplanationView, ExplanationError>> {
     const loaded = await this.load(repo, number);
     if (!loaded.ok) return loaded;
     const { repository, pullRequest, explanation } = loaded.value;
     const checked = await this.checkRevisions(repository, pullRequest, explanation);
     if (!checked.ok) return checked;
     const checks = checked.value;
-    const check = checks.at(-1) ?? null;
     const passedRevisions = explanation?.revisions.filter((_, index) => checks[index]?.passed) ?? [];
+    const selected = revisionNumber === undefined ? passedRevisions.at(-1)
+      : passedRevisions.find((revision) => revision.number === revisionNumber);
+    if (revisionNumber !== undefined && !selected) return err({ kind: "revision-not-found" });
+    const check = selected ? checks.find(({ revision }) => revision === selected.number) ?? null : checks.at(-1) ?? null;
     return ok({
       pullRequest,
       explanation: explanation && passedRevisions.length ? { ...explanation, revisions: passedRevisions } : null,
-      coverage: checks.findLast((result) => result.passed)?.coverage ?? null,
+      coverage: check?.passed ? check.coverage : null,
       check,
       checks,
+      revision: selected?.number ?? null,
+      newerCommits: selected !== undefined && selected.commit !== pullRequest.headSha,
     });
+  }
+
+  async diff(repo: string, number: number, from: number, to: number): Promise<Result<RevisionDifference, ExplanationError>> {
+    const view = await this.get(repo, number);
+    if (!view.ok) return view;
+    const revisions = view.value.explanation?.revisions;
+    const before = revisions?.find(({ number }) => number === from);
+    const after = revisions?.find(({ number }) => number === to);
+    return before && after ? ok(compareRevisions(before, after)) : err({ kind: "revision-not-found" });
   }
 
   async check(

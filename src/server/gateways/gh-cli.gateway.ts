@@ -4,7 +4,7 @@ import type {
 } from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
 import { err, ok, type Result } from "../lib/result.js";
-import type { GitHubGateway, PullRequestQuery } from "./github.gateway.js";
+import type { CommitComparison, GitHubGateway, PullRequestQuery } from "./github.gateway.js";
 
 export type GhResult =
   | { kind: "exited"; exitCode: number; stdout: string; stderr: string }
@@ -165,6 +165,24 @@ export class GhCliGateway implements GitHubGateway {
     return ok(files.map(changedFile));
   }
 
+  async compareCommits(repositoryId: string, before: string, after: string): Promise<Result<CommitComparison, GitHubError>> {
+    const endpoint = `repos/${repositoryId}/compare/${before}...${after}?per_page=100`;
+    const response = await this.json<{
+      status: string;
+      total_commits: number;
+      files?: RestChangedFile[];
+      commits: { sha: string }[];
+    }[]>(["api", "--paginate", "--slurp", endpoint]);
+    if (!response.ok) return response;
+    const first = response.value[0];
+    if (first && first.status !== "ahead") return ok({ descendant: false, files: [], commits: [] });
+    const commits = response.value.flatMap((page) => page.commits.map(({ sha }) => sha));
+    const files = first?.files;
+    if (!files || files.length >= 300 || commits.length !== first?.total_commits) {
+      return err({ kind: "unavailable", message: "GitHub may have truncated the incremental change list" });
+    }
+    return ok({ descendant: true, files: files.map(changedFile), commits });
+  }
 
   async getFileAtCommit(repositoryId: string, path: string, commit: string): Promise<Result<string, GitHubError>> {
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");

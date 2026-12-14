@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { call, type WatchedRepo } from "./api.ts";
 
-type Estimate = { headSha: string; changedFiles: number; changedLines: number; estimatedTokens: number; skip: boolean };
+type Estimate = {
+  mode: "full" | "incremental";
+  fullRebuild: boolean;
+  headSha: string;
+  changedFiles: number;
+  changedLines: number;
+  estimatedTokens: number;
+  skip: boolean;
+};
 type Progress = { id: string; state: string; error?: string };
 type Settings = { challengeModel: string; command: string[]; clonePaths: Record<string, string> };
 const route = "/api/settings/builder";
@@ -18,20 +26,23 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
       mounted.current = false;
     };
   }, []);
-  async function refresh(start: boolean) {
+  async function refresh(start: boolean, fullRebuild = false) {
     lock(true);
     fail("");
     update(start ? "Starting Build…" : "Estimating Build…");
     setEstimate(undefined);
     try {
       if (!start || !estimate) {
-        const size = await call<Estimate>("GET", path + "/build-estimate");
-        if (!size.skip) setEstimate(size);
+        const size = await call<Estimate>("GET", path + "/build-estimate" + (fullRebuild ? "?full=true" : ""));
+        if (!size.skip) setEstimate({ ...size, fullRebuild });
         update(size.skip ? "Already explained at this commit." : "");
         if (size.skip) reload();
         return;
       }
-      let progress = await call<Progress>("POST", path + "/build", { headSha: estimate.headSha });
+      let progress = await call<Progress>("POST", path + "/build", {
+        headSha: estimate.headSha,
+        fullRebuild: estimate.fullRebuild,
+      });
       while (mounted.current) {
         if (progress.state === "failed") throw new Error(progress.error ?? "Build failed.");
         if (["complete", "skipped"].includes(progress.state)) {
@@ -56,6 +67,9 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
       <button className="primary" disabled={busy} onClick={() => refresh(false)}>
         Refresh
       </button>
+      <button disabled={busy} onClick={() => refresh(false, true)}>
+        Full rebuild
+      </button>
       <span role="status">{status}</span>
       {error && (
         <span role="alert" className="error">
@@ -65,8 +79,9 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
       {estimate && (
         <>
           <span>
-            About {estimate.estimatedTokens.toLocaleString()} tokens · {estimate.changedFiles} files ·{" "}
-            {estimate.changedLines} changed lines
+            {estimate.mode === "incremental" ? "Incremental" : "Full"} Build · about{" "}
+            {estimate.estimatedTokens.toLocaleString()} tokens · {estimate.changedFiles} files · {estimate.changedLines}{" "}
+            changed lines
           </span>
           <button onClick={() => refresh(true)}>Start Build</button>
           <button onClick={() => setEstimate(undefined)}>Cancel</button>

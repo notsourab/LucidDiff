@@ -3,6 +3,7 @@ import type { PullRequest } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
+import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 export type PullRequestListState = "open" | "merged";
@@ -38,6 +39,7 @@ export class PullRequestsService implements PullRequests {
   constructor(
     private readonly watchedRepos: Pick<WatchedRepos, "find">,
     private readonly github: GitHubGateway,
+    private readonly explanations: Pick<FileExplanationRepository, "get">,
   ) {}
 
   async list(repoId: string, state: PullRequestListState): Promise<Result<PullRequestList, PullRequestListError>> {
@@ -60,7 +62,19 @@ export class PullRequestsService implements PullRequests {
     }
 
     const chosen = state === "open" ? fetched.value : mostRecentlyMerged(fetched.value);
-    const pullRequests = chosen.map((pullRequest) => ({ pullRequest, explanation: NOT_YET_EXPLAINED }));
+    const pullRequests = await Promise.all(chosen.map(async (pullRequest): Promise<ListedPullRequest> => {
+      const file = await this.explanations.get(watchedRepo.id, pullRequest.number).catch(() => null);
+      const latest = file?.revisions.at(-1);
+      if (!latest) return { pullRequest, explanation: NOT_YET_EXPLAINED };
+      const current = file?.revisions.findLast(({ commit }) => commit === pullRequest.headSha);
+      return current ? {
+        pullRequest,
+        explanation: { state: "explained", revision: current.number, commit: current.commit, newerCommits: false },
+      } : {
+        pullRequest,
+        explanation: { state: "not-yet-explained", revision: latest.number, commit: latest.commit, newerCommits: true },
+      };
+    }));
     return ok({ watchedRepo, state, pullRequests });
   }
 }

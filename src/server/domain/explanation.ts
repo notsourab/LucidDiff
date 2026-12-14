@@ -5,7 +5,9 @@ import type {
 import { isRepositoryId } from "./watched-repo.js";
 
 /** Whether a PR's latest commit has a Revision that passed its Check. */
-export type ExplanationStatus = { state: "not-yet-explained" };
+export type ExplanationStatus =
+  | { state: "not-yet-explained"; revision?: number; commit?: string; newerCommits?: true }
+  | { state: "explained"; revision: number; commit: string; newerCommits: false };
 
 export const NOT_YET_EXPLAINED: ExplanationStatus = { state: "not-yet-explained" };
 

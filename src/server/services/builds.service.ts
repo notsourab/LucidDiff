@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { CodebaseMap } from "../../shared/codebase-map.js";
 import type { ExplanationFile, Revision } from "../../shared/explanation.js";
 import { parseRevision } from "../domain/explanation.js";
-import type { GitHubError, PullRequestDetail } from "../domain/github.js";
+import type { GitHubError, PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import type { WatchedRepo } from "../domain/watched-repo.js";
 import type { BuilderGateway } from "../gateways/builder.gateway.js";
 import { withGitWorktree } from "../gateways/git-worktree.gateway.js";
@@ -11,6 +12,7 @@ import { CHALLENGE_PROCEDURE } from "../procedures/challenge.js";
 import type { BuilderSettings, FileBuilderSettingsRepository } from "../repositories/builder-settings.repository.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import type { CheckService } from "./check.service.js";
+import type { OpenedExplanationsService } from "./opened-explanations.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 type BuildState = "preparing" | "building" | "checking" | "challenging" | "complete" | "failed" | "skipped";
@@ -20,6 +22,7 @@ export interface BuildProgress {
   headSha: string;
   state: BuildState;
   revision?: number;
+  importId?: string;
   error?: string;
 }
 
@@ -34,6 +37,12 @@ interface BuildTarget {
   pullRequest: PullRequestDetail;
 }
 
+interface BuildPlan {
+  previousRevision: Revision | null;
+  newCommits: string[];
+  changedFiles: PullRequestFile[];
+}
+
 export class BuildRequestError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -43,7 +52,7 @@ export class BuildRequestError extends Error {
 export class BuildsService {
   private readonly shutdown = new AbortController();
   private readonly builds = new Map<string, TrackedBuild>();
-  private readonly active = new Map<string, { progress: BuildProgress; done: Promise<void> }>();
+  private readonly active = new Map<string, { progress: BuildProgress; done: Promise<void>; fullRebuild: boolean }>();
 
   constructor(
     private readonly repos: Pick<WatchedRepos, "find">,
@@ -52,30 +61,39 @@ export class BuildsService {
     private readonly check: CheckService,
     private readonly settings: FileBuilderSettingsRepository,
     private readonly builder: BuilderGateway,
+    private readonly mapSnapshot?: (repo: string, branch: string, commit: string) => Promise<CodebaseMap | null>,
+    private readonly opened?: Pick<OpenedExplanationsService, "checkedAtHead">,
   ) {}
 
-  async estimate(repoId: string, pullRequestNumber: number) {
-    const { repo, pullRequest } = await this.target(repoId, pullRequestNumber);
+  async estimate(repoId: string, pullRequestNumber: number, fullRebuild = false) {
+    const target = await this.target(repoId, pullRequestNumber);
+    const { repo, pullRequest } = target;
     const explanation = await this.explanations.get(repo.id, pullRequestNumber);
     const headSha = pullRequest.headSha;
-    const skip = explanation?.revisions.some((revision) => revision.commit === headSha) ?? false;
-    if (skip) return { headSha, changedFiles: 0, changedLines: 0, estimatedTokens: 0, skip };
+    const existing = this.existing(target, explanation, fullRebuild);
+    if (existing) {
+      return { headSha, changedFiles: 0, changedLines: 0, estimatedTokens: 0, skip: true, mode: "full", ...existing };
+    }
 
-    const files = await this.github.getChangedFiles(repo.id, pullRequest, headSha);
-    if (!files.ok) throw fromGitHub(files.error);
-    const patches = files.value.map((file) => file.patch ?? "");
+    const plan = await this.plan(target, fullRebuild ? null : explanation?.revisions.at(-1) ?? null);
+    const patches = plan.changedFiles.map((file) => file.patch ?? "");
     const changedLines = patches.reduce(
       (sum, patch) => sum + patch.split("\n").filter((line) => /^[+-]/.test(line)).length,
       0,
     );
-    // The diff is a lower bound. Include the procedure, PR description and room for per-file context.
+    // Include the diff and approximate the fresh analysis needed for each changed file.
     const characters = patches.reduce((sum, patch) => sum + patch.length, 0);
-    const estimatedTokens = Math.ceil((BUILD_PROCEDURE.length + pullRequest.description.length + characters) / 4)
-      + 200 * files.value.length;
-    return { headSha, changedFiles: files.value.length, changedLines, estimatedTokens, skip };
+    const map = await this.mapSnapshot?.(repo.id, repo.baseBranch, pullRequest.baseSha);
+    const mapCharacters = map ? JSON.stringify(map).length : 0;
+    const estimatedTokens = Math.ceil((BUILD_PROCEDURE.length + pullRequest.description.length + characters + mapCharacters) / 4)
+      + 200 * plan.changedFiles.length;
+    return {
+      headSha, changedFiles: plan.changedFiles.length, changedLines, estimatedTokens, skip: false,
+      mode: plan.previousRevision ? "incremental" : "full",
+    };
   }
 
-  async start(repoId: string, pullRequestNumber: number, estimatedHead: string): Promise<BuildProgress> {
+  async start(repoId: string, pullRequestNumber: number, estimatedHead: string, fullRebuild = false): Promise<BuildProgress> {
     const target = await this.target(repoId, pullRequestNumber);
     const { repo, pullRequest } = target;
     if (estimatedHead !== pullRequest.headSha) {
@@ -84,7 +102,7 @@ export class BuildsService {
     const key = `${repo.id.toLowerCase()}#${pullRequestNumber}`;
     const running = this.active.get(key);
     if (running) {
-      if (running.progress.headSha === estimatedHead) return running.progress;
+      if (running.progress.headSha === estimatedHead && running.fullRebuild === fullRebuild) return running.progress;
       throw new BuildRequestError("build-in-progress", "A Build for this PR is already in progress.");
     }
     if (this.shutdown.signal.aborted) {
@@ -96,8 +114,8 @@ export class BuildsService {
     this.trimHistory();
     // Reserve the PR before reading its file, so a prior Build cannot finish between the read and reservation.
     const explanation = this.explanations.get(repo.id, pullRequestNumber);
-    const done = this.build(target, progress, explanation).finally(() => this.active.delete(key));
-    this.active.set(key, { progress, done });
+    const done = this.build(target, progress, explanation, fullRebuild).finally(() => this.active.delete(key));
+    this.active.set(key, { progress, done, fullRebuild });
     await explanation.catch(() => undefined);
     return progress;
   }
@@ -106,6 +124,10 @@ export class BuildsService {
     const tracked = this.builds.get(id);
     if (tracked?.repo === repoId.toLowerCase() && tracked.pullRequest === pullRequestNumber) return tracked.progress;
     return undefined;
+  }
+
+  isBusy(repoId: string, pullRequestNumber: number): boolean {
+    return this.active.has(`${repoId.toLowerCase()}#${pullRequestNumber}`);
   }
 
   async close(): Promise<void> {
@@ -121,24 +143,59 @@ export class BuildsService {
     return { repo: repo.value, pullRequest: pullRequest.value };
   }
 
+  private existing(
+    { repo, pullRequest }: BuildTarget, explanation: ExplanationFile | null, fullRebuild: boolean,
+  ): { revision: number; importId?: string } | undefined {
+    if (fullRebuild) return undefined;
+    const local = explanation?.revisions.findLast(({ commit }) => commit === pullRequest.headSha);
+    if (local) return { revision: local.number };
+    const opened = this.opened?.checkedAtHead(repo.id, pullRequest.number, pullRequest.headSha);
+    return opened ? { revision: opened.revision.number, importId: opened.importId } : undefined;
+  }
+
+  private async plan({ repo, pullRequest }: BuildTarget, previousRevision: Revision | null): Promise<BuildPlan> {
+    if (previousRevision) {
+      const listed = await this.github.getPullRequestCommits(repo.id, pullRequest.number);
+      if (!listed.ok) throw fromGitHub(listed.error);
+      const previous = listed.value.indexOf(previousRevision.commit);
+      const current = listed.value.indexOf(pullRequest.headSha);
+      if (previous >= 0 && current > previous) {
+        const comparison = await this.github.compareCommits(repo.id, previousRevision.commit, pullRequest.headSha);
+        if (!comparison.ok && comparison.error.kind !== "not-found") throw fromGitHub(comparison.error);
+        if (comparison.ok && comparison.value.descendant) {
+          const newCommits = listed.value.slice(previous + 1, current + 1)
+            .filter((commit) => comparison.value.commits.includes(commit));
+          if (newCommits.at(-1) === pullRequest.headSha) {
+            return { previousRevision, newCommits, changedFiles: comparison.value.files };
+          }
+        }
+      }
+    }
+    const changed = await this.github.getChangedFiles(repo.id, pullRequest, pullRequest.headSha);
+    if (!changed.ok) throw fromGitHub(changed.error);
+    return { previousRevision: null, newCommits: [], changedFiles: changed.value };
+  }
+
   private async build(
-    { repo, pullRequest }: BuildTarget,
+    target: BuildTarget,
     progress: BuildProgress,
     loadedExplanation: Promise<ExplanationFile | null>,
+    fullRebuild: boolean,
   ): Promise<void> {
     try {
+      const { repo, pullRequest } = target;
       const explanation = await loadedExplanation;
-      const existing = explanation?.revisions.find((revision) => revision.commit === pullRequest.headSha);
+      const existing = this.existing(target, explanation, fullRebuild);
       if (existing) {
-        Object.assign(progress, { state: "skipped", revision: existing.number });
+        Object.assign(progress, { state: "skipped", ...existing });
         return;
       }
       const settings = await this.settings.load();
       const revisions = explanation?.revisions ?? [];
       const revisionNumber = (revisions.at(-1)?.number ?? 0) + 1;
       const signal = this.shutdown.signal;
-      const changedFiles = await this.github.getChangedFiles(repo.id, pullRequest, pullRequest.headSha);
-      if (!changedFiles.ok) throw fromGitHub(changedFiles.error);
+      const plan = await this.plan(target, fullRebuild ? null : revisions.at(-1) ?? null);
+      const map = await this.mapSnapshot?.(repo.id, repo.baseBranch, pullRequest.baseSha);
       const revision = await withGitWorktree({
         repository: repo.id,
         clonePath: settings.clonePaths[repo.id.toLowerCase()] ?? null,
@@ -150,11 +207,11 @@ export class BuildsService {
         progress.state = "building";
         const returned = await this.builder.build({
           procedure: BUILD_PROCEDURE,
+          ...(map ? { map } : {}),
           repository: repo.id,
           pullRequest,
           baseBranch: repo.baseBranch,
-          changedFiles: changedFiles.value,
-          previousRevision: null,
+          ...plan,
           revisionNumber,
           worktreePath,
           signal,
@@ -172,13 +229,22 @@ export class BuildsService {
         return parsed;
       });
       signal.throwIfAborted();
-      await this.explanations.save({
-        schemaVersion: 1,
-        repository: repo.id,
-        pullRequest: pullRequest.number,
-        revisions: [...revisions, revision],
+      const saved = await this.explanations.update<Pick<BuildProgress, "state" | "revision">>(repo.id, pullRequest.number, (current) => {
+        const history = current?.revisions ?? [];
+        const matches = this.existing(target, current, fullRebuild);
+        if (matches) return { result: { state: "skipped", ...matches } };
+        const numbered = { ...revision, number: (history.at(-1)?.number ?? 0) + 1 };
+        return {
+          explanation: {
+            schemaVersion: 1,
+            repository: repo.id,
+            pullRequest: pullRequest.number,
+            revisions: [...history, numbered],
+          },
+          result: { state: "complete", revision: numbered.number },
+        };
       });
-      Object.assign(progress, { state: "complete", revision: revision.number });
+      Object.assign(progress, saved);
     } catch (error) {
       Object.assign(progress, {
         state: "failed",

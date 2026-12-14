@@ -64,7 +64,19 @@ export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServi
     .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation", async (request) => {
       const number = Number(request.params.number);
       if (!positiveInteger(number)) return invalidPullRequest();
-      const result = await explanations.get(repoParam(request), number);
+      const requested = request.query.get("revision");
+      const revision = requested === null ? undefined : Number(requested);
+      if (revision !== undefined && !positiveInteger(revision)) return invalidRevision();
+      const result = await explanations.get(repoParam(request), number, revision);
+      return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
+    })
+    .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/revision-diff", async (request) => {
+      const number = Number(request.params.number);
+      if (!positiveInteger(number)) return invalidPullRequest();
+      const from = Number(request.query.get("from"));
+      const to = Number(request.query.get("to"));
+      if (!positiveInteger(from) || !positiveInteger(to)) return invalidRevision();
+      const result = await explanations.diff(repoParam(request), number, from, to);
       return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
     })
     .on("POST", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation/check", async (request) => {
@@ -102,6 +114,7 @@ async function jsonObject(request: ApiRequest): Promise<Record<string, unknown>>
 }
 
 const invalidPullRequest = () => errorReply(400, "invalid-pr", "PR number must be a positive integer");
+const invalidRevision = () => errorReply(400, "invalid-revision", "Provide a positive Revision number.");
 const invalidRepo = () => errorReply(400, "invalid-repo", 'repo must be "owner/name"');
 const invalidBaseBranch = () => errorReply(400, "invalid-base-branch", "baseBranch must be a branch name");
 
@@ -135,6 +148,8 @@ export function serviceErrorReply(error: ExplanationError): ApiReply {
       return errorReply(404, error.kind, "No such PR is visible to your GitHub login");
     case "explanation-not-found":
       return errorReply(404, error.kind, "No Explanation file is available for this PR");
+    case "revision-not-found":
+      return errorReply(404, error.kind, "No Checked Revision with that number is available.");
     case "explanation-pr-mismatch":
       return errorReply(422, error.kind, "This Explanation belongs to a different PR");
     case "code-not-found":

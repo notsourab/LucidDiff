@@ -29,6 +29,11 @@ For application-code changes add an application-code Block. Explain the changed 
 dependents, and places that usually change together but did not. Ask a concrete question that focuses the reader
 on the changed neighborhood.
 
+When previousRevision is present, changedFiles gives the net changes across newCommits only. Start from that
+Revision, preserve the IDs and evidence of claims that still hold, and update only what the new commits affect.
+Retire claims that are no longer true or whose evidence no longer belongs to the PR. Return the entire updated
+Revision so all of its claims can be Checked together. Without a previous Revision, explain the full PR.
+
 Include a short optional Quiz when a few questions would help the Reviewer. Ground each answer with the same
 kind of references as other claims.
 

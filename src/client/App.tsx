@@ -230,7 +230,18 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
                   <b>#{pr.number}</b> · {pr.author}
                 </span>
                 <strong>{pr.title}</strong>
-                <span className="meta">Not yet explained</span>
+                <span className="meta">
+                  {pr.explanation.revision ? (
+                    <>
+                      Revision {pr.explanation.revision} · <code>{pr.explanation.commit?.slice(0, 7)}</code>
+                      {pr.explanation.newerCommits && (
+                        <strong className="stale"> · Newer commits since this Revision</strong>
+                      )}
+                    </>
+                  ) : (
+                    "Not yet explained"
+                  )}
+                </span>
               </button>
             </li>
           ))}
@@ -251,7 +262,21 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
             </a>
           </div>
           <h2>{active.title}</h2>
-          <Reader repo={repo} pr={active} />
+          <Reader
+            repo={repo}
+            pr={active}
+            onBuilt={() => {
+              api.pullRequests(repo, state).then(
+                (result) =>
+                  setList((previous) =>
+                    previous.kind === "loaded" && previous.value.includes(active)
+                      ? { kind: "loaded", value: result.pullRequests }
+                      : previous,
+                  ),
+                () => {},
+              );
+            }}
+          />
         </article>
       ) : (
         <div className="empty">
