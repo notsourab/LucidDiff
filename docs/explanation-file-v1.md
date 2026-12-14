@@ -35,3 +35,5 @@ Each Quiz question has an `id`, a `question`, at least two strings in `options`,
 Download the Explanation from its PR view and drop the JSON file into an agentWatch window to open it. agentWatch Checks every Revision with the recipient's GitHub login. A failed Check leaves the imported file open and marks its failing Claims. An inaccessible repository leaves the Explanation readable while withholding code. A checked Explanation can establish the recipient's local history for that PR if they do not have one yet.
 
 The v0 draft used the same document shape without the `quiz` array or the `challenged` field on Risks. agentWatch opens it with an empty Quiz and unchallenged Risks, then saves it as v1.
+
+Downloaded snapshots keep the Issue or PR title, links, and surrounding prose, including inline code spans such as `cohort`. agentWatch removes standalone code blocks from snapshot bodies, including fenced blocks, indented blocks, and standalone HTML preformatted blocks. Code references still identify the file, commit, and line range for the recipient to fetch.

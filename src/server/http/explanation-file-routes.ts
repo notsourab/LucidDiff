@@ -2,6 +2,7 @@ import { parseCodeReference, parseExplanation, positiveInteger } from "../domain
 import type { ExplanationsService } from "../services/explanations.service.js";
 import type { OpenedExplanationsService } from "../services/opened-explanations.service.js";
 import { serviceErrorReply } from "./api.js";
+import { serializeExplanationFile } from "./explanation-file-serialization.js";
 import { errorReply, type Router } from "./router.js";
 
 export function registerExplanationFileRoutes(
@@ -17,7 +18,7 @@ export function registerExplanationFileRoutes(
       return {
         status: 200,
         headers: { "content-disposition": `attachment; filename="${filename}"` },
-        body: result.value,
+        body: serializeExplanationFile(result.value),
       };
     })
     .on("POST", "/api/explanations/open", async (request) => {

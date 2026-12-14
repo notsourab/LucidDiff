@@ -39,6 +39,86 @@ describe("Opening and saving Explanation files", () => {
     expect(content).not.toContain("learners.filter");
   });
 
+  test("omits standalone code from Issue and PR snapshots while preserving the rest of each Revision", async () => {
+    const app = await startAgentWatch();
+    await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+    const original = sample.revisions[0]!;
+    const issueBody = [
+      "Keep the `cohort` filter predictable.",
+      "",
+      "````ts",
+      "linkedIssueCode();",
+      "```",
+      "moreIssueCode();",
+      "````",
+      "",
+      "Read [the query design](https://example.com/design).",
+      "",
+      "    indentedIssueCode();",
+      "",
+      "<pre><code>htmlIssueCode();</code></pre>",
+      "",
+      "Existing behavior should remain available.",
+    ].join("\r\n");
+    const description = [
+      "This updates learner search.",
+      "",
+      "> Reviewer context",
+      ">",
+      "> ~~~sql",
+      "> quotedCode();",
+      "> ~~~",
+      ">",
+      "> Preserve this review note.",
+      "",
+      "1. Check the caller.",
+      "",
+      "   ```ts",
+      "   nestedListCode();",
+      "   ```",
+      "",
+      "   The client keeps its existing behavior.",
+      "",
+      "See #72 for context.",
+      "",
+      "\ttabIndentedCode();",
+      "",
+      "The support notes are unchanged.",
+      "",
+      "```text",
+      "unclosedCode();",
+    ].join("\n");
+    const document = {
+      ...sample,
+      revisions: [
+        { ...original, issue: { ...original.issue, body: issueBody } },
+        { ...original, number: 2, issue: { source: "pr-description", title: "Search improvements", body: description } },
+      ],
+    };
+    expect(await app.post(openPath, document)).toMatchObject({ status: 200, body: { check: { passed: true } } });
+
+    const downloaded = await app.get(`${path}/explanation/file`);
+    expect(downloaded.status).toBe(200);
+    const [issueRevision, prRevision] = downloaded.body.revisions;
+    expect(issueRevision).toEqual({ ...document.revisions[0], issue: {
+      ...document.revisions[0]?.issue, body: expect.stringContaining("[the query design](https://example.com/design)"),
+    } });
+    expect(prRevision).toEqual({ ...document.revisions[1], issue: {
+      ...document.revisions[1]?.issue, body: expect.stringContaining("See #72 for context."),
+    } });
+    expect(issueRevision.issue.body).toContain("Keep the `cohort` filter predictable.");
+    expect(issueRevision.issue.body).toContain("Existing behavior should remain available.");
+    expect(prRevision.issue.body).toContain("> Preserve this review note.");
+    expect(prRevision.issue.body).toContain("   The client keeps its existing behavior.");
+    expect(JSON.stringify(downloaded.body)).not.toMatch(/(?:linkedIssue|moreIssue|indentedIssue|htmlIssue|quoted|nestedList|tabIndented|unclosed)Code/);
+
+    const recipient = await startAgentWatch();
+    expect(await recipient.post(openPath, downloaded.body)).toMatchObject({
+      status: 200, body: { explanation: downloaded.body, check: { passed: true } },
+    });
+    expect(await app.get(`${path}/explanation`)).toMatchObject({ body: { explanation: document } });
+  });
+
   test("opens a failed file with marked Claims and preserves the local history", async () => {
     const app = await startAgentWatch();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });
