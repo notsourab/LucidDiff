@@ -1,3 +1,4 @@
+import { Quiz } from "./Quiz.tsx";
 import { Build } from "./Build.tsx";
 import { useEffect, useState } from "react";
 import type {
@@ -164,10 +165,15 @@ export function RevisionView({
       </section>
       {!!r.quiz.length && (
         <section>
-          <h3>Quiz</h3>
-          {r.quiz.map((q) => (
-            <p key={q.id}>{q.question}</p>
-          ))}
+          <Quiz
+            items={r.quiz}
+            evidence={(claim) => (
+              <>
+                <p>{claim.text}</p>
+                <Sources path={path} claim={claim} expanded />
+              </>
+            )}
+          />
         </section>
       )}
     </>
