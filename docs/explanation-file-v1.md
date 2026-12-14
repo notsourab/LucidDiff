@@ -12,7 +12,7 @@ Each Revision has these fields.
 | `issue` | Issue snapshot with `source: "issue"`, `title`, `body`, and HTTPS `url`, or a PR snapshot with `source: "pr-description"`, `title`, and `body` |
 | `asked` | Brief description of what the Issue asked for |
 | `delivered`, `outOfScope`, `uncertainty` | Arrays of Claims |
-| `risks` | Array of Claims with `severity` (one of `high`, `medium`, `low`) and `challenged` (boolean) |
+| `risks` | Array of Claims with `severity` (one of `high`, `medium`, `low`), `challenged` (boolean), and optional `reviewLimit` |
 | `blocks` | Array of Blocks |
 | `unappliedSuggestions` | Object containing `count` and an array of HTTPS `links` |
 | `quiz` | Array of optional Quiz questions, empty when omitted from the Explanation |
@@ -22,6 +22,8 @@ A Claim has an `id` string, `text` string and a `references` array. Each referen
 A Block has a `kind` (`application-code`, `infrastructure`, or `data-flow`), `title`, an array of `claims`, and a `question`. Its optional `diagram` has `elements` and `relations`. Each element has an `id`, `label`, `change`, and `claimIds`, and may include a `componentId`. Each relation has `source` and `target` element IDs, `label`, `change`, and `claimIds`. A `change` is one of `added`, `removed`, `changed`, or `unchanged`. The change marks indicate which elements and relations are present before and after the PR.
 
 Fresh infrastructure Blocks record `terraformPlan` as `{"status":"not-attached"}` or `{"status":"attached","url":"https://…"}` for plan output linked from the PR. Earlier v1 files may omit the field.
+
+A Risk's optional `reviewLimit` names a condition that the changed code cannot establish, such as existing data or the order in which services actually roll out. The Risk's citations still identify the changed code that makes the consequence possible.
 
 Each Quiz question has an `id`, a `question`, at least two strings in `options`, an `answer` index starting at zero, and an `explanation` Claim. The chosen option is browser state.
 

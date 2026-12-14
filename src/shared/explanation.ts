@@ -17,6 +17,7 @@ export interface Claim {
 export interface Risk extends Claim {
   severity: "high" | "medium" | "low";
   challenged: boolean;
+  reviewLimit?: string;
 }
 
 export type BlockKind = "application-code" | "infrastructure" | "data-flow";

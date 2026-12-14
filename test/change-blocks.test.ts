@@ -26,6 +26,11 @@ const applicationCode = {
   before: "export const maxSessions = 4;",
   after: "export const maxSessions = 8;",
 };
+const graphData = {
+  path: "cohort-learners.cypher",
+  before: "MATCH (l:Learner) RETURN l.id;",
+  after: "MATCH (l:Learner) WHERE l.active = true RETURN l.id;",
+};
 
 const exec = promisify(execFile);
 const clones: string[] = [];
@@ -70,6 +75,65 @@ it.each([false, true])("builds a Checked Terraform Block with plan status (mixed
     { kind: "infrastructure", terraformPlan: mixed ? { status: "attached", url: PLAN_URL } : { status: "not-attached" } },
     ...(mixed ? [{ kind: "application-code" }] : []),
   ]);
+});
+
+it("builds a Checked data-flow Block and states which Risks depend on data or rollout conditions", async () => {
+  const { app, head, prPath } = await fixture(
+    102, [graphData], "Use only active learners in downstream cohort materialization.",
+    (input) => {
+      expect(input.procedure).toContain("old and new code run together");
+      expect(input.procedure).toContain("what changes for data already stored");
+      expect(input.procedure).toContain("reviewLimit");
+      const revision = emptyRevision(input);
+      const references = [reference(graphData.path, input.pullRequest.headSha)];
+      revision.blocks.push({
+        kind: "data-flow",
+        title: "Learner graph to cohort views",
+        question: "Which learner IDs still reach a cohort?",
+        claims: [{
+          id: "active-cohort-input",
+          text: "The cohort query reads Learner nodes from the graph and returns only active IDs. Reverting the query restores the broader result.",
+          references,
+        }],
+      });
+      revision.risks.push(
+        {
+          id: "missing-active-flag", severity: "medium", challenged: false, references,
+          text: "Existing learners without an active flag will vanish from materialized cohorts.",
+          reviewLimit: "The existing graph determines how many Learner nodes lack an active flag.",
+        },
+        {
+          id: "overlapping-rollouts", severity: "medium", challenged: false, references,
+          text: "Old and new materializers can publish different cohort memberships during rollout.",
+          reviewLimit: "Whether old and new materializers overlap depends on the live rollout order.",
+        },
+      );
+      return revision;
+    },
+  );
+
+  const started = await app.post(`${prPath}/build`, { headSha: head });
+  expect(started.status).toBe(202);
+  await vi.waitFor(async () => expect((await app.get(`${prPath}/build/${started.body.id}`)).body.state).toBe("complete"));
+  const response = await app.get(`${prPath}/explanation`);
+  expect(response.body.check).toMatchObject({ passed: true, coverage: { ratio: 1 } });
+  expect(response.body.explanation.revisions[0]).toMatchObject({
+    blocks: [{ kind: "data-flow" }],
+    risks: [
+      { id: "missing-active-flag", reviewLimit: expect.stringContaining("existing graph") },
+      { id: "overlapping-rollouts", reviewLimit: expect.stringContaining("rollout order") },
+    ],
+  });
+});
+
+it("does not save a Build that omits a data-flow Block for a changed graph query", async () => {
+  const { app, head, prPath } = await fixture(102, [graphData], "Filter Learner nodes by active flag.", emptyRevision);
+  const started = await app.post(`${prPath}/build`, { headSha: head });
+  await vi.waitFor(async () => expect((await app.get(`${prPath}/build/${started.body.id}`)).body).toMatchObject({
+    state: "failed",
+    error: expect.stringContaining("no data-flow Block"),
+  }));
+  expect((await app.get(`${prPath}/explanation`)).body.explanation).toBeNull();
 });
 
 function reference(file: string, commit: string) {

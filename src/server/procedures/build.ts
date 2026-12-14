@@ -37,6 +37,13 @@ settled by review. Include this Block alongside the application-code Block when 
 Set terraformPlan to {status:"attached",url} only when the PR links actual Terraform plan output you could read.
 Otherwise set {status:"not-attached"}. Do not run Terraform or embed plan output.
 
+When graph schema, constraints, queries, semantic-layer models, migrations or pipelines change, add a data-flow
+Block. Describe where the data originates and ends up, what changes for data already stored, what happens while
+old and new code run together, and which effects are reversible. Cite the changed schema, query or pipeline.
+For each Risk that depends on existing data, workload, live configuration or rollout order, add a reviewLimit
+string naming the specific fact that code review cannot establish. Separate what the code shows from what must
+be checked in the environment. Keep the consequence and its code references in the same Risk.
+
 When previousRevision is present, changedFiles gives the net changes across newCommits only. Start from that
 Revision, preserve the IDs and evidence of claims that still hold, and update only what the new commits affect.
 Retire claims that are no longer true or whose evidence no longer belongs to the PR. Return the entire updated
@@ -51,7 +58,7 @@ Return a JSON object with number, commit, builder, issue, asked, mixedPurpose, d
 unappliedSuggestions and quiz. Use the supplied number and PR head SHA. builder is {agent, model}. issue is
 {source, title, body, url} for a linked Issue, or {source, title, body} for a PR description. asked is a short string.
 delivered, outOfScope, and uncertainty are arrays of claims. A claim is {id, text, references} and each reference
-is {file, commit, startLine, endLine}. A Risk is a claim with severity and challenged added. Each Block is
+is {file, commit, startLine, endLine}. A Risk is a claim with severity, challenged and, where applicable, reviewLimit. Each Block is
 {kind, title, claims, question}, with terraformPlan on infrastructure Blocks. unappliedSuggestions is {count, links}. Each Quiz question is
 {id, question, options, answer, explanation}; answer is a zero-based index into options, and explanation is a claim.
 Use unique claim IDs and an empty array for an empty list. Do not calculate Coverage or give an approval verdict.

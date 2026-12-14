@@ -48,7 +48,8 @@ function items(revision: Revision): Map<string, Item> {
   claims("Out of scope", revision.outOfScope);
   claims("Uncertainty", revision.uncertainty);
   for (const risk of revision.risks) {
-    add(risk.id, "Risks", `${risk.severity}${risk.challenged ? " · Challenged" : ""}\n${risk.text}`, risk.references);
+    const reviewLimit = risk.reviewLimit ? `\nReview cannot settle: ${risk.reviewLimit}` : "";
+    add(risk.id, "Risks", `${risk.severity}${risk.challenged ? " · Challenged" : ""}\n${risk.text}${reviewLimit}`, risk.references);
   }
   for (const [index, block] of revision.blocks.entries()) {
     add(`${block.kind}-${index}`, "Blocks", `${block.title}\n${block.question}`);

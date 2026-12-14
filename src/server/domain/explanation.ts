@@ -71,9 +71,10 @@ function isClaim(value: unknown): value is Claim {
 }
 
 function isRisk(value: unknown): value is Risk {
-  return object(value, ["id", "text", "references", "severity", "challenged"]) && claimFields(value)
+  return object(value, ["id", "text", "references", "severity", "challenged", "reviewLimit"]) && claimFields(value)
     && (value.severity === "high" || value.severity === "medium" || value.severity === "low")
-    && typeof value.challenged === "boolean";
+    && typeof value.challenged === "boolean"
+    && (value.reviewLimit === undefined || (typeof value.reviewLimit === "string" && value.reviewLimit.trim() !== ""));
 }
 
 function diagramFields(value: JsonObject): boolean {
