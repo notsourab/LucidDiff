@@ -61,7 +61,7 @@ The code is organised as:
 - `src/client/`: the browser app (React, built with Vite), the only caller of the local API.
 - `test/`: every test calls the local HTTP API, the same one the browser app uses, and checks only its responses. GitHub is replaced by `test/support/fake-github.ts`, which serves synthetic PRs from `test/fixtures/github/` in the order `gh` lists them. The `gh` adapter itself is tested against real `gh` output recorded in `test/fixtures/gh/`.
 
-`dotwatcher-kanban/` is the earlier demo app, to be removed. `CodeBoarding/` is reference material only.
+`CodeBoarding/` is reference material only.
 
 ## Licence
 
