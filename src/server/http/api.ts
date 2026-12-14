@@ -129,10 +129,12 @@ function pullRequestDto({ pullRequest, explanation }: ListedPullRequest) {
   };
 }
 
-function serviceErrorReply(error: ExplanationError): ApiReply {
+export function serviceErrorReply(error: ExplanationError): ApiReply {
   switch (error.kind) {
     case "pr-not-found":
       return errorReply(404, error.kind, "No such PR is visible to your GitHub login");
+    case "explanation-not-found":
+      return errorReply(404, error.kind, "No Explanation file is available for this PR");
     case "explanation-pr-mismatch":
       return errorReply(422, error.kind, "This Explanation belongs to a different PR");
     case "code-not-found":

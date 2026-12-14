@@ -509,3 +509,33 @@ a {
   padding: 0.75rem 1rem;
   margin-top: 0.65rem;
 }
+.save-file {
+  float: right;
+  padding: 0.45rem 0;
+  font-size: 0.9rem;
+}
+dialog {
+  width: min(58rem, 95vw);
+  border: 0;
+  padding: 1.5rem;
+  border-radius: 10px;
+  color: var(--text);
+}
+dialog article {
+  padding: 1rem;
+}
+dialog::backdrop {
+  background: #0c252680;
+}
+.drop {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 1rem;
+  background: #eaf7f4ee;
+  border: 2px dashed var(--accent);
+  color: var(--accent);
+  font-size: 1.25rem;
+  z-index: 2;
+  pointer-events: none;
+}

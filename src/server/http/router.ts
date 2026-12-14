@@ -8,6 +8,7 @@ export interface ApiRequest {
 export interface ApiReply {
   status: number;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export type ApiHandler = (request: ApiRequest) => Promise<ApiReply>;

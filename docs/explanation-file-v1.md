@@ -24,3 +24,7 @@ A Block has a `kind` (`application-code`, `infrastructure`, or `data-flow`), `ti
 Each Quiz question has an `id`, a `question`, at least two strings in `options`, an `answer` index starting at zero, and an `explanation` Claim. The chosen option is browser state.
 
 [The canned Learner search Explanation](../test/fixtures/explanations/learner-search.v1.json) shows the complete file shape. It describes a synthetic PR included in the GitHub recording used by the HTTP API tests.
+
+Download the Explanation from its PR view and drop the JSON file into an agentWatch window to open it. agentWatch Checks every Revision with the recipient's GitHub login. A failed Check leaves the imported file open and marks its failing Claims. An inaccessible repository leaves the Explanation readable while withholding code. A checked Explanation can establish the recipient's local history for that PR if they do not have one yet.
+
+The v0 draft used the same document shape without the `quiz` array or the `challenged` field on Risks. agentWatch opens it with an empty Quiz and unchallenged Risks, then saves it as v1.

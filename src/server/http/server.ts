@@ -58,10 +58,10 @@ export function createHttpServer({ routes, clientDir, log, port }: HttpServerOpt
 
 function send(response: ServerResponse, reply: ApiReply): void {
   if (reply.body === undefined) {
-    response.writeHead(reply.status).end();
+    response.writeHead(reply.status, reply.headers).end();
     return;
   }
-  response.writeHead(reply.status, { "content-type": "application/json; charset=utf-8" });
+  response.writeHead(reply.status, { "content-type": "application/json; charset=utf-8", ...reply.headers });
   response.end(JSON.stringify(reply.body));
 }
 

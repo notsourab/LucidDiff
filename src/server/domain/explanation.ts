@@ -130,10 +130,27 @@ export function parseRevision(value: unknown): Revision | undefined {
 
 export function parseExplanation(value: unknown): ExplanationFile | undefined {
   if (!object(value, ["schemaVersion", "repository", "pullRequest", "revisions"])
-    || value.schemaVersion !== 1 || !isRepositoryId(value.repository) || !positiveInteger(value.pullRequest)
-    || !list(value.revisions, isRevision) || value.revisions.length === 0
-    || !value.revisions.every((revision, index) => revision.number === index + 1)) return undefined;
-  return { schemaVersion: 1, repository: value.repository, pullRequest: value.pullRequest, revisions: value.revisions };
+    || (value.schemaVersion !== 1 && value.schemaVersion !== 0) || !isRepositoryId(value.repository)
+    || !positiveInteger(value.pullRequest) || !Array.isArray(value.revisions)) return undefined;
+  const revisions: unknown = value.schemaVersion === 0 ? value.revisions.map(upgradeRevision) : value.revisions;
+  if (!list(revisions, isRevision) || revisions.length === 0
+    || !revisions.every((revision, index) => revision.number === index + 1)) return undefined;
+  return { schemaVersion: 1, repository: value.repository, pullRequest: value.pullRequest, revisions };
+}
+
+/** The draft v0 shape predates the Quiz and Challenge fields. */
+function upgradeRevision(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  return {
+    quiz: [],
+    ...value,
+    ...("risks" in value && Array.isArray(value.risks) ? {
+      risks: value.risks.map((risk: unknown) => {
+        if (risk === null || typeof risk !== "object" || Array.isArray(risk)) return risk;
+        return { challenged: false, ...risk };
+      }),
+    } : {}),
+  };
 }
 
 export function revisionClaims(revision: Revision): Claim[] {

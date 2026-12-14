@@ -72,6 +72,13 @@ interface RestChangedFile {
   patch?: string;
 }
 
+interface RestContents {
+  type: string;
+  encoding?: string;
+  content?: string;
+  submodule_git_url?: string;
+}
+
 function changedFile(file: RestChangedFile): PullRequestFile {
   return {
     path: file.filename,
@@ -158,11 +165,18 @@ export class GhCliGateway implements GitHubGateway {
     return ok(files.map(changedFile));
   }
 
-  getFileAtCommit(repositoryId: string, path: string, commit: string): Promise<Result<string, GitHubError>> {
+
+  async getFileAtCommit(repositoryId: string, path: string, commit: string): Promise<Result<string, GitHubError>> {
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-    return this.output([
-      "api", "-H", "Accept: application/vnd.github.raw+json", `repos/${repositoryId}/contents/${encodedPath}?ref=${commit}`,
-    ]);
+    const endpoint = `repos/${repositoryId}/contents/${encodedPath}?ref=${commit}`;
+    const result = await this.json<RestContents>(["api", "-H", "Accept: application/vnd.github.object+json", endpoint]);
+    if (!result.ok) return result;
+    const file = result.value;
+    if (file.type !== "file" || file.submodule_git_url) return err({ kind: "not-found" });
+    if (file.encoding === "base64" && typeof file.content === "string") {
+      return ok(Buffer.from(file.content, "base64").toString("utf8"));
+    }
+    return this.output(["api", "-H", "Accept: application/vnd.github.raw+json", endpoint]);
   }
 
   async listPullRequests(
