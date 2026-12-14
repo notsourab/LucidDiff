@@ -1,6 +1,6 @@
 # agentWatch
 
-A local TypeScript app for understanding agent-written PRs. The React viewer lives in `src/client/` and the local API in `src/server/`. The CodeBoarding submodule is reference material only.
+A local TypeScript app for understanding agent-written PRs. The React viewer lives in `src/client/` and the local API in `src/server/`.
 
 ## Agent skills
 

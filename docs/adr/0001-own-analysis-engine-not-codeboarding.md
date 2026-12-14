@@ -10,4 +10,4 @@ agentWatch's architecture maps follow the ideas of CodeBoarding (an MIT-licensed
 ## Consequences
 
 - Rewriting in a faster language is not a reason for this decision. Measured CodeBoarding run time is dominated by waiting on external language servers and, unmeasured, on LLM calls, not by Python itself. Interface smoothness depends on the viewer, not the engine.
-- The `CodeBoarding/` submodule is reference material only and can be removed once the ideas we need are captured.
+- We removed the reference submodule once agentWatch had its own analysis and rendering code.
