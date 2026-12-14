@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PullRequestDetail } from "../src/server/domain/github.js";
@@ -26,7 +26,67 @@ const directories: string[] = [];
 
 afterEach(async () => {
   await stopAll();
+  vi.unstubAllEnvs();
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+});
+
+it.each([
+  { preset: "claude-code", executable: "claude", agent: "Claude Code", challenge: "sonnet", model: "claude-fixture-model" },
+  { preset: "codex", executable: "codex", agent: "Codex", challenge: "gpt-6-luna", model: "codex-fixture-model" },
+])("runs the $agent preset and its configured Challenge through the installed executable", async (preset) => {
+  const directory = await mkdtemp(join(tmpdir(), "agentwatch-preset-fixture-"));
+  directories.push(directory);
+  const executable = join(directory, preset.executable);
+  await writeFile(executable, `#!/usr/bin/env node
+const {readFileSync} = require("node:fs");
+const args = process.argv.slice(2);
+const stdin = readFileSync(0, "utf8");
+const context = JSON.parse(stdin.slice(stdin.lastIndexOf("\\n{") + 1));
+const model = args.find((arg) => arg.startsWith("--model="));
+const flags = ${JSON.stringify(preset.preset === "claude-code"
+    ? ["--print", "--restricted", "--strict-mcp-config", "--no-session-persistence"]
+    : ["exec", "--ephemeral", "read-only", "--ignore-user-config"])};
+if (!flags.every((flag) => args.includes(flag)) || process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY) {
+  process.exit(2);
+}
+const head = context.pullRequest.headSha;
+const references = [{file:"search.ts", commit:head, startLine:1, endLine:1}];
+const verdict = {refuted:false};
+const revision = {
+  number: context.revisionNumber,
+  commit: head,
+  issue: {source:"pr-description", title:"Search", body:"Increase page size"},
+  asked:"Show more results",
+  delivered: [{id:"more-results", text:"The page size increased.", references}],
+  outOfScope:[],
+  uncertainty:[],
+  risks:[{id:"request-deadline", text:"Larger pages may exceed the request deadline.", severity:"high", references, challenged:false}],
+  blocks:[{kind:"application-code", title:"Search", question:"How many results fit?", claims:[]}],
+  unappliedSuggestions:{count:0, links:[]},
+  quiz:[]
+};
+const expected = context.risk ? ${JSON.stringify(preset.challenge)} : ${JSON.stringify(preset.model)};
+if (model !== "--model=" + expected) process.exit(3);
+const result = JSON.stringify(context.risk ? verdict : revision);
+process.stdout.write(${JSON.stringify(preset.executable)} === "claude"
+  ? JSON.stringify({result, modelUsage:{[${JSON.stringify(preset.model)}]:{}}}) : result);
+`, { mode: 0o755 });
+  vi.stubEnv("PATH", directory + delimiter + process.env.PATH);
+  vi.stubEnv("ANTHROPIC_API_KEY", "fake-environment-value");
+  vi.stubEnv("OPENAI_API_KEY", "fake-environment-value");
+  const { app, clone, headSha } = await setup();
+  expect(await app.put(BUILDER_SETTINGS, {
+    preset: preset.preset, model: preset.model, command: [], clonePaths: { "acme/pathways": clone },
+  })).toMatchObject({
+    status: 200,
+    body: { preset: preset.preset, model: preset.model, challengeModel: preset.challenge },
+  });
+
+  await buildRevision(app, headSha, 1);
+  expect((await app.get(`${PR}/explanation`)).body.explanation.revisions).toMatchObject([{
+    builder: { agent: preset.agent, model: preset.model },
+    risks: [{ id: "request-deadline", challenged: true }],
+  }]);
 });
 
 it("estimates before Refresh, reports its progress and saves a Checked Revision for the exact head", async () => {
@@ -303,7 +363,7 @@ class BuildGitHub extends FakeGitHub {
   }
 }
 
-async function setup(builder: BuilderGateway, addCommit = false): Promise<{
+async function setup(builder?: BuilderGateway, addCommit = false): Promise<{
   app: TestAgentWatch;
   clone: string;
   headSha: string;
@@ -335,7 +395,7 @@ async function setup(builder: BuilderGateway, addCommit = false): Promise<{
   await writeFile(join(clone, FILE), "local uncommitted work\n");
 
   const github = new BuildGitHub(baseSha, headSha, nextSha);
-  const app = await startAgentWatch({ github, builder });
+  const app = await startAgentWatch({ github, ...(builder ? { builder } : {}) });
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   expect((await app.put(BUILDER_SETTINGS, {
     command: ["fake-builder", "--read-only"],

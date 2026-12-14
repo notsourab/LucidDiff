@@ -11,7 +11,13 @@ type Estimate = {
   skip: boolean;
 };
 type Progress = { id: string; state: string; error?: string };
-type Settings = { challengeModel: string; command: string[]; clonePaths: Record<string, string> };
+type Settings = {
+  preset: "custom" | "claude-code" | "codex";
+  model: string | null;
+  challengeModel: string;
+  command: string[];
+  clonePaths: Record<string, string>;
+};
 const route = "/api/settings/builder";
 
 export function Build({ path, reload }: { path: string; reload: () => void }) {
@@ -112,7 +118,11 @@ export function BuilderSettings({ repos }: { repos: WatchedRepo[] }) {
     if (!settings) return;
     try {
       const clonePaths = Object.fromEntries(Object.entries(settings.clonePaths).filter(([, path]) => path));
-      await call("PUT", route, { ...settings, command: command.trim() ? command.trim().split("\n") : [], clonePaths });
+      await call("PUT", route, {
+        ...settings,
+        command: settings.preset === "custom" && command.trim() ? command.trim().split("\n") : [],
+        clonePaths,
+      });
       update("Builder saved.");
     } catch (e) {
       update("");
@@ -125,14 +135,54 @@ export function BuilderSettings({ repos }: { repos: WatchedRepo[] }) {
       {settings && (
         <form className="builder" onSubmit={save} onChange={() => update("")}>
           <label>
-            Trusted executable and arguments, one per line
-            <textarea
-              rows={3}
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-              placeholder="/absolute/path/to/builder"
-            />
+            Build with
+            <select
+              value={settings.preset}
+              onChange={(event) => {
+                const preset = event.target.value;
+                if (preset === "custom" || preset === "codex" || preset === "claude-code")
+                  edit({
+                    ...settings,
+                    preset,
+                    model: null,
+                    challengeModel: preset === "codex" ? "gpt-6-luna" : "sonnet",
+                  });
+              }}
+            >
+              <option value="custom">Custom command</option>
+              <option value="claude-code">Claude Code</option>
+              <option value="codex">Codex</option>
+            </select>
           </label>
+          {settings.preset === "custom" ? (
+            <>
+              {" "}
+              <label>
+                Trusted executable and arguments, one per line
+                <textarea
+                  rows={3}
+                  value={command}
+                  onChange={(e) => setCommand(e.target.value)}
+                  placeholder="/absolute/path/to/builder"
+                />
+              </label>
+              <small>
+                Only use a command you trust. It runs under your account with access to the temporary checkout.
+              </small>
+            </>
+          ) : (
+            <>
+              <label>
+                Build model (optional)
+                <input
+                  value={settings.model ?? ""}
+                  placeholder="Use the CLI default"
+                  onChange={(e) => edit({ ...settings, model: e.target.value || null })}
+                />
+              </label>
+              <small>Uses your existing CLI login. Builds and Challenges use your provider allowance.</small>
+            </>
+          )}
           <label>
             Challenge model
             <input
