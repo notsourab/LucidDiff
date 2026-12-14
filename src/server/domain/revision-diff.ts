@@ -44,6 +44,7 @@ function items(revision: Revision): Map<string, Item> {
   add("source", "Issue", issue.source === "issue" ? `${issue.title}\n${issue.body}\n${issue.url}`
     : `From PR description\n${issue.title}\n${issue.body}`);
   add("asked", "Asked", revision.asked);
+  if (revision.mixedPurpose) add("mixed", "Purpose", "This PR includes unrelated changes.");
   claims("Delivered", revision.delivered);
   claims("Out of scope", revision.outOfScope);
   claims("Uncertainty", revision.uncertainty);
@@ -58,6 +59,41 @@ function items(revision: Revision): Map<string, Item> {
       add(`terraform-plan-${index}`, "Blocks", plan.status === "attached" ? `Terraform plan attached\n${plan.url}` : "Terraform plan not attached");
     }
     claims("Block claims", block.claims);
+    for (const element of block.diagram?.elements ?? []) {
+      add(`${index}-node-${element.id}`, "Diagram", `${element.label} · ${element.change}`);
+    }
+    for (const [i, edge] of (block.diagram?.relations ?? []).entries()) {
+      add(`${index}-edge-${i}`, "Diagram", `${edge.source} → ${edge.target} · ${edge.label} · ${edge.change}`);
+    }
+    for (const [slide, diagram] of (block.diagrams ?? []).entries()) {
+      const prefix = `${index}-slide-${slide}`;
+      add(prefix, "Diagram", [diagram.question, diagram.levelId ?? "Services", diagram.mapCommit.slice(0, 7),
+        ...diagram.componentIds].join("\n"));
+      for (const [i, change] of diagram.changes.entries()) {
+        const id = `${prefix}-change-${i}`;
+        switch (change.kind) {
+          case "add-component":
+            add(id, "Diagram", `Added ${change.component.name} · ${change.component.id}`, change.component.references);
+            break;
+          case "remove-component":
+            add(id, "Diagram", `Removed ${change.componentId}`);
+            break;
+          case "update-component": {
+            const pair = change.values;
+            const values = pair ? ` · ${pair.before} → ${pair.after}` : "";
+            add(id, "Diagram", `Changed ${change.componentId}${values}`, change.references);
+            break;
+          }
+          case "add-relation":
+          case "remove-relation": {
+            const { sourceId, kind, targetId } = change.relation;
+            const relation = change.kind === "add-relation" ? change.relation : undefined;
+            add(id, "Diagram", `${relation ? "Added" : "Removed"} ${sourceId} → ${targetId} · ${relation?.label ?? kind}`, relation?.references);
+            break;
+          }
+        }
+      }
+    }
   }
   const { count, links } = revision.unappliedSuggestions;
   add("suggestions", "Unapplied suggestions", [String(count), ...links].join("\n"));

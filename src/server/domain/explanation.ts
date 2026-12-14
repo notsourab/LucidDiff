@@ -57,6 +57,11 @@ function isCodeReference(value: unknown): value is CodeReference {
     && value.endLine >= value.startLine;
 }
 
+export function sameCodeReference(first: CodeReference, second: CodeReference): boolean {
+  return first.file === second.file && first.commit === second.commit
+    && first.startLine === second.startLine && first.endLine === second.endLine;
+}
+
 export function parseCodeReference(value: unknown): CodeReference | undefined {
   return isCodeReference(value) ? value : undefined;
 }

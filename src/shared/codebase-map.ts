@@ -81,6 +81,8 @@ export interface DiagramEdge extends MapRelation {
   id: string;
   change: ChangeMark;
   claimIds: string[];
+  afterReferences?: CodeReference[];
+  beforeLabel?: string;
 }
 
 export interface DiagramView {

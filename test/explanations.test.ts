@@ -33,6 +33,29 @@ describe("Reading a PR's Explanation", () => {
     });
   });
 
+  test("compares diagram-only edits and the mixed-purpose flag across non-adjacent Revisions", async () => {
+    const first = sample.revisions[0]!;
+    const version = (number: number, label: string) => ({
+      ...first, number, mixedPurpose: number === 3,
+      blocks: first.blocks.map((block) => ({
+        ...block, diagram: { elements: [{ id: "query", label, change: "changed", claimIds: ["default-search"] }], relations: [] },
+      })),
+    });
+    const app = await startWithSample({
+      ...sample, revisions: [version(1, "All learners"), version(2, "Learners"), version(3, "Active learners")],
+    });
+    const view = await app.get(`${path}/explanation`);
+    expect(view.body.check.diagrams[0].slides[0].nodes[0]).toMatchObject({
+      name: "Active learners", references: first.blocks[0]!.claims[0]!.references,
+    });
+    expect(await app.get(`${path}/revision-diff?from=1&to=3`)).toMatchObject({
+      status: 200, body: {
+        added: [{ section: "Purpose" }],
+        changed: [{ before: { section: "Diagram", text: "All learners · changed" }, after: { text: "Active learners · changed" } }],
+      },
+    });
+  });
+
   test("shows PR metadata with an empty Explanation when no local file exists", async () => {
     const app = await startAgentWatch();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });

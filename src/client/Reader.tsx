@@ -274,17 +274,8 @@ export function RevisionView({
                 key={index}
                 diagram={diagram}
                 repo={repo}
-                renderClaim={(id) => {
-                  const claim = block.claims.find((c) => c.id === id);
-                  return (
-                    claim && (
-                      <>
-                        <p>{claim.text}</p>
-                        <Sources path={path} claim={claim} expanded />
-                      </>
-                    )
-                  );
-                }}
+                renderClaim={(id) => block.claims.find((c) => c.id === id)?.text}
+                renderSource={(source) => <Snippet path={path} source={source} expanded />}
               />
             )) ?? <p className="question">{block.question}</p>}
         </section>

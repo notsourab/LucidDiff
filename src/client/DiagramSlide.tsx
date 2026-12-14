@@ -29,6 +29,10 @@ const EDGE_LABELS = {
   "flows-to": "flows to",
 } as const;
 
+export function edgeLabel(edge: DiagramEdge, phase: DiagramSlideProps["phase"]) {
+  return phase === "before" && edge.beforeLabel ? edge.beforeLabel : (edge.label ?? EDGE_LABELS[edge.kind]);
+}
+
 const WIDTH = 945;
 const NODE_WIDTH = 208;
 const NODE_HEIGHT = 82;
@@ -78,11 +82,9 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect }: DiagramSlid
             const from = positions.get(edge.sourceId);
             const to = positions.get(edge.targetId);
             if (!from || !to) return null;
-            const title = [
-              nodes.get(edge.sourceId)?.name,
-              edge.label ?? EDGE_LABELS[edge.kind],
-              nodes.get(edge.targetId)?.name,
-            ].join(" ");
+            const title = [nodes.get(edge.sourceId)?.name, edgeLabel(edge, phase), nodes.get(edge.targetId)?.name].join(
+              " ",
+            );
             return (
               <SlideEdge
                 key={edge.id}

@@ -9,7 +9,7 @@ type Preview = {
   importId: string | null;
   checks: (RevisionCheck & { revision: number })[];
   warning: string | null;
-  outOfDate: boolean | null;
+  pullRequest: { headSha: string } | null;
 };
 
 export function OpenFile({
@@ -121,7 +121,9 @@ export function OpenFile({
                 {preview.warning}
               </p>
             )}
-            {preview.outOfDate && <p>Out of date · newer commits since this Revision</p>}
+            {preview.pullRequest && revision.commit !== preview.pullRequest.headSha && (
+              <p>Out of date · newer commits since this Revision</p>
+            )}
             <select aria-label="Revision" value={selected} onChange={(e) => select(Number(e.target.value))}>
               {file.revisions.map((r, index) => (
                 <option key={r.number} value={index}>

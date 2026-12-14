@@ -1,5 +1,5 @@
 import type { CodeReference, Coverage, ExplanationFile, Revision, RevisionCheck } from "../../shared/explanation.js";
-import { codeLines, revisionClaims } from "../domain/explanation.js";
+import { codeLines, revisionClaims, sameCodeReference } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail } from "../domain/github.js";
 import { compareRevisions, type RevisionDifference } from "../domain/revision-diff.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
@@ -129,24 +129,12 @@ export class ExplanationsService {
   async citedCode(
     repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile, reference: CodeReference,
   ): Promise<Result<string, ExplanationError>> {
-    const revisions = explanation.revisions.filter((revision) => revisionClaims(revision).some((claim) =>
-      claim.references.some((item) => item.commit === reference.commit && item.file === reference.file
-        && item.startLine === reference.startLine && item.endLine === reference.endLine),
-    ));
-    if (revisions.length === 0) return err({ kind: "code-not-found" });
-    const commits = await this.github.getPullRequestCommits(repository, pullRequest.number);
-    if (!commits.ok) return err(githubError(commits.error, "pr-not-found"));
-    const position = commits.value.indexOf(reference.commit);
-    const revisionPositions = revisions.map((revision) => commits.value.indexOf(revision.commit));
-    if (position < 0 || !revisionPositions.some((revision) => position <= revision)) {
-      if (reference.commit !== pullRequest.baseSha) return err({ kind: "code-not-found" });
-      const revision = revisions.findLast(({ commit }) => commits.value.includes(commit));
-      if (!revision) return err({ kind: "code-not-found" });
-      const files = await this.github.getChangedFiles(repository, pullRequest, revision.commit);
-      if (!files.ok) return err(githubError(files.error, "code-not-found"));
-      if (!files.value.some((file) => file.path === reference.file || file.previousPath === reference.file)) {
-        return err({ kind: "code-not-found" });
-      }
+    const claimed = await this.claimAllowsCode(repository, pullRequest, explanation, reference);
+    if (!claimed.ok) return claimed;
+    if (!claimed.value) {
+      const diagram = await this.diagramAllowsCode(repository, pullRequest, explanation, reference);
+      if (!diagram.ok) return diagram;
+      if (!diagram.value) return err({ kind: "code-not-found" });
     }
 
     const fetched = await this.github.getFileAtCommit(repository, reference.file, reference.commit);
@@ -154,6 +142,44 @@ export class ExplanationsService {
     const lines = codeLines(fetched.value);
     if (reference.endLine > lines.length) return err({ kind: "code-not-found" });
     return ok(lines.slice(reference.startLine - 1, reference.endLine).join("\n"));
+  }
+
+  private async claimAllowsCode(
+    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile, reference: CodeReference,
+  ): Promise<Result<boolean, ExplanationError>> {
+    const revisions = explanation.revisions.filter((revision) => revisionClaims(revision).some((claim) =>
+      claim.references.some((item) => sameCodeReference(item, reference)),
+    ));
+    if (revisions.length === 0) return ok(false);
+    const commits = await this.github.getPullRequestCommits(repository, pullRequest.number);
+    if (!commits.ok) return err(githubError(commits.error, "pr-not-found"));
+    const position = commits.value.indexOf(reference.commit);
+    if (position >= 0 && revisions.some(({ commit }) => position <= commits.value.indexOf(commit))) return ok(true);
+
+    if (reference.commit !== pullRequest.baseSha) return ok(false);
+    const revision = revisions.findLast(({ commit }) => commits.value.includes(commit));
+    if (!revision) return ok(false);
+    const files = await this.github.getChangedFiles(repository, pullRequest, revision.commit);
+    if (!files.ok) return err(githubError(files.error, "code-not-found"));
+    return ok(files.value.some((file) => file.path === reference.file || file.previousPath === reference.file));
+  }
+
+  private async diagramAllowsCode(
+    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile, reference: CodeReference,
+  ): Promise<Result<boolean, ExplanationError>> {
+    for (const revision of explanation.revisions) {
+      if (!revision.blocks.some((block) => block.diagrams?.length)) continue;
+      const checked = await this.checker.check(repository, pullRequest, revision);
+      if (!checked.ok) return err(githubError(checked.error, "pr-not-found"));
+      if (!checked.value.passed) continue;
+      const cited = checked.value.diagrams?.some(({ slides }) => slides.some(({ nodes, edges }) =>
+        [...nodes, ...edges].some(({ references, afterReferences }) =>
+          references.some((item) => sameCodeReference(item, reference))
+          || afterReferences?.some((item) => sameCodeReference(item, reference))),
+      ));
+      if (cited) return ok(true);
+    }
+    return ok(false);
   }
 
   private async load(repo: string, number: number): Promise<Result<{

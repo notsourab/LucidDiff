@@ -2,8 +2,9 @@ import {
   relationId, type CodebaseMap, type DiagramEdge, type DiagramNode, type DiagramSpec, type DiagramView,
   type MapChange, type MapComponent, type MapRelation, type RevisionDiagrams,
 } from "../../shared/codebase-map.js";
-import type { BlockKind, Revision } from "../../shared/explanation.js";
+import type { Block, BlockKind, Revision } from "../../shared/explanation.js";
 import { applyMapChanges, type MapGraph } from "./codebase-map.js";
+import { sameCodeReference } from "./explanation.js";
 
 export interface DiagramCheck {
   views: RevisionDiagrams;
@@ -16,8 +17,40 @@ type MapSnapshot = (commit?: string) => Promise<CodebaseMap | null>;
 
 const MAX_ELEMENTS = 60;
 
+// Earlier v1 files store the visible elements directly and only cite their supporting claims.
+function embeddedSlide(block: Block): DiagramView | string | undefined {
+  if (!block.diagram || block.diagrams?.length) return;
+  const { elements, relations } = block.diagram;
+  if (elements.length + relations.length > MAX_ELEMENTS) return "A diagram exceeds 60 elements.";
+  const ids = new Set(elements.map((element) => element.id));
+  if (ids.size !== elements.length || relations.some(({ source, target }) => !ids.has(source) || !ids.has(target))) {
+    return "A diagram contains duplicate elements or a missing relation endpoint.";
+  }
+  const claims = new Map(block.claims.map((claim) => [claim.id, claim]));
+  if ([...elements, ...relations].some(({ claimIds }) => claimIds.some((id) => !claims.has(id)))) {
+    return "A diagram references a missing claim in its Block.";
+  }
+  const references = (claimIds: string[]) => [...new Map(claimIds.flatMap((id) => claims.get(id)?.references ?? [])
+    .map((reference) => [JSON.stringify(reference), reference])).values()];
+  return {
+    kind: block.kind, question: block.question, levelId: null, levelName: block.title,
+    nodes: elements.map(({ id, label, change, claimIds }) => ({
+      id, name: label, change, claimIds, references: references(claimIds), kind: block.kind, parentId: null,
+    })),
+    edges: relations.map(({ source, target, label, change, claimIds }, index) => ({
+      id: JSON.stringify([source, target, index]), sourceId: source, targetId: target, label,
+      change, claimIds, references: references(claimIds), kind: "depends-on",
+    })),
+  };
+}
+
 export async function checkDiagrams(revision: Revision, snapshot: MapSnapshot): Promise<DiagramCheck> {
   const result: DiagramCheck = { views: [], problems: [], changes: [], mapCommit: null };
+  for (const [blockIndex, block] of revision.blocks.entries()) {
+    const slide = embeddedSlide(block);
+    if (typeof slide === "string") result.problems.push(slide);
+    else if (slide) result.views.push({ blockIndex, slides: [slide] });
+  }
   const specs = revision.blocks.flatMap((block) => block.diagrams ?? []);
   const legacyIds = revision.blocks.flatMap((block) => block.diagram?.elements.flatMap((element) => element.componentId ? [element.componentId] : []) ?? []);
   if (!specs.length && !legacyIds.length) return result;
@@ -142,10 +175,24 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
 
   const beforeEdges = visibleRelations(before.relations, visible, parts);
   const afterEdges = visibleRelations(after.relations, visible, parts);
-  const edges: DiagramEdge[] = [...new Map([...beforeEdges, ...afterEdges])].map(([id, edge]) => ({
-    ...edge, id, change: !beforeEdges.has(id) ? "added" : !afterEdges.has(id) ? "removed" : "unchanged",
-    claimIds: spec.claimIdsByElement[id] ?? [],
-  }));
+  const edges: DiagramEdge[] = [...new Map([...beforeEdges, ...afterEdges])].map(([id, edge]) => {
+    const before = beforeEdges.get(id);
+    const after = afterEdges.get(id);
+    const changed = before && after && (
+      before.label !== after.label || before.references.length !== after.references.length
+      || before.references.some((reference, index) => {
+        const successor = after.references[index];
+        return !successor || !sameCodeReference(reference, successor);
+      })
+    );
+    return {
+      ...edge, id, references: before?.references ?? edge.references,
+      change: !before ? "added" : !after ? "removed" : changed ? "changed" : "unchanged",
+      claimIds: spec.claimIdsByElement[id] ?? [],
+      ...(changed ? { afterReferences: after.references } : {}),
+      ...(before && after && before.label !== after.label ? { beforeLabel: before.label ?? before.kind.replace(/-/g, " ") } : {}),
+    };
+  });
   if (nodes.length + edges.length > MAX_ELEMENTS) return "A diagram exceeds 60 elements. Focus it on a smaller neighbourhood.";
   if (!nodes.some(({ change }) => change !== "unchanged") && !edges.some(({ change }) => change !== "unchanged")) {
     return "A changed-neighbourhood diagram must show at least one change.";
