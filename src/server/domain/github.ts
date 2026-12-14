@@ -21,6 +21,18 @@ export interface PullRequest {
   mergedAt: string | null;
 }
 
+export interface PullRequestDetail extends PullRequest {
+  description: string;
+  baseSha: string;
+  headBranch: string;
+}
+
+export interface PullRequestFile {
+  path: string;
+  previousPath?: string;
+  patch?: string;
+}
+
 export type GitHubError =
   | { kind: "not-found" }
   | { kind: "unavailable"; message: string };

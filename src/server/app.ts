@@ -3,6 +3,8 @@ import { pino, type Level } from "pino";
 import type { GitHubGateway } from "./gateways/github.gateway.js";
 import { apiRoutes } from "./http/api.js";
 import { createHttpServer } from "./http/server.js";
+import { FileExplanationRepository } from "./repositories/explanation.repository.js";
+import { ExplanationsService } from "./services/explanations.service.js";
 import { FileSettingsRepository } from "./repositories/settings.repository.js";
 import { PullRequestsService } from "./services/pull-requests.service.js";
 import { WatchedReposService } from "./services/watched-repos.service.js";
@@ -31,9 +33,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const watchedRepos = new WatchedReposService(new FileSettingsRepository(options.dataDir), options.github);
   const pullRequests = new PullRequestsService(watchedRepos, options.github);
 
+  const explanations = new ExplanationsService(watchedRepos, options.github, new FileExplanationRepository(options.dataDir));
+
   let port = 0;
   const server = createHttpServer({
-    routes: apiRoutes({ watchedRepos, pullRequests }),
+    routes: apiRoutes({ watchedRepos, pullRequests, explanations }),
     clientDir: options.clientDir,
     log,
     port: () => port,
