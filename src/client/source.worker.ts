@@ -1,6 +1,5 @@
-import { analyze } from "./analyze";
-import core from "typescript-service/lib/lib.es5.d.ts?raw";
-import collections from "typescript-service/lib/lib.es2015.collection.d.ts?raw";
+import { localSymbols } from "./local-symbols";
+import type { TextDocumentItem } from "vscode-languageserver-protocol/browser.js";
 import {
   BrowserMessageReader,
   BrowserMessageWriter,
@@ -15,7 +14,16 @@ import {
 
 const port = self as unknown as Worker;
 const connection = createProtocolConnection(new BrowserMessageReader(port), new BrowserMessageWriter(port));
-let active: ReturnType<typeof analyze> | undefined;
+async function open(item: TextDocumentItem) {
+  if (!["typescript", "javascript", "tsx", "jsx"].includes(item.languageId)) return localSymbols(item);
+  const [{ analyze }, core, collections] = await Promise.all([
+    import("./analyze"),
+    import("typescript-service/lib/lib.es5.d.ts?raw"),
+    import("typescript-service/lib/lib.es2015.collection.d.ts?raw"),
+  ]);
+  return analyze(new URL(item.uri).pathname, item.text, core.default + "\n" + collections.default);
+}
+let active: ReturnType<typeof open> | undefined;
 connection.onRequest(
   InitializeRequest.type,
   () =>
@@ -28,12 +36,15 @@ connection.onRequest(
     }) as const,
 );
 connection.onNotification(DidOpenTextDocumentNotification.type, ({ textDocument }) => {
-  active = analyze(new URL(textDocument.uri).pathname, textDocument.text, core + "\n" + collections);
+  active = open(textDocument);
 });
 connection.onNotification(DidCloseTextDocumentNotification.type, () => {
-  active?.dispose();
+  void active?.then(
+    (service) => service.dispose(),
+    () => {},
+  );
   active = undefined;
 });
-connection.onRequest(HoverRequest.type, (params) => active?.hover(params) ?? null);
-connection.onRequest(DefinitionRequest.type, (params) => active?.definition(params) ?? null);
+connection.onRequest(HoverRequest.type, async (params) => (await active)?.hover(params) ?? null);
+connection.onRequest(DefinitionRequest.type, async (params) => (await active)?.definition(params) ?? null);
 connection.listen();

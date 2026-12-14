@@ -18,7 +18,7 @@ export default function CodeView({ file, start, text }: { file: string; start: n
       const { inspect } = await import("./source-lsp");
       const result = await inspect(text, language, extension, { line, character });
       if (id === request.current)
-        setHint({ label: result.label ?? "Type unavailable in this excerpt", line: result.line });
+        setHint({ label: result.label ?? "No symbol information in this excerpt", line: result.line });
     } catch {
       if (id === request.current) setHint({ label: "Language service unavailable" });
     }
@@ -31,7 +31,7 @@ export default function CodeView({ file, start, text }: { file: string; start: n
     <div className="citation">
       <div className="citation-bar">
         <strong>{language}</strong>
-        {semantic && <span>Hover or select a symbol for type info</span>}
+        {semantic && <span>Hover or select a symbol for details</span>}
       </div>
       <pre>
         <code ref={code}>
