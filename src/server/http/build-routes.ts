@@ -1,0 +1,87 @@
+import { isCommit, positiveInteger } from "../domain/explanation.js";
+import { isRepositoryId } from "../domain/watched-repo.js";
+import {
+  parseBuilderSettings,
+  type FileBuilderSettingsRepository,
+} from "../repositories/builder-settings.repository.js";
+import { BuildRequestError, type BuildsService } from "../services/builds.service.js";
+import { ApiError, type ApiHandler, type ApiRequest, type Router } from "./router.js";
+
+const PR = "/api/watched-repos/:owner/:name/pull-requests/:number";
+
+export function registerBuildRoutes(
+  router: Router,
+  builds: BuildsService,
+  settings: FileBuilderSettingsRepository,
+): void {
+  router
+    .on("GET", "/api/settings/builder", async () => {
+      try {
+        return { status: 200, body: await settings.load() };
+      } catch (error) {
+        throw new ApiError(500, "builder-settings-unreadable", message(error));
+      }
+    })
+    .on("PUT", "/api/settings/builder", async (request) => {
+      const value = parseBuilderSettings(await request.json());
+      if (!value) {
+        throw new ApiError(400, "invalid-builder-settings", "Provide a command array and absolute clone paths by repo.");
+      }
+      try {
+        await settings.save(value);
+      } catch (error) {
+        throw new ApiError(500, "builder-settings-unwritable", message(error));
+      }
+      return { status: 200, body: value };
+    })
+    .on("GET", `${PR}/build-estimate`, buildRoute(async (repo, number) => ({
+      status: 200,
+      body: await builds.estimate(repo, number),
+    })))
+    .on("POST", `${PR}/build`, buildRoute(async (repo, number, request) => {
+      const supplied = await request.json();
+      const headSha = supplied && typeof supplied === "object" && "headSha" in supplied ? supplied.headSha : null;
+      if (!isCommit(headSha)) {
+        throw new ApiError(400, "invalid-build-head", "Provide the headSha from a Build estimate.");
+      }
+      const progress = await builds.start(repo, number, headSha);
+      return { status: progress.state === "skipped" ? 200 : 202, body: progress };
+    }))
+    .on("GET", `${PR}/build/:id`, buildRoute(async (repo, number, request) => {
+      const progress = builds.progress(repo, number, request.params.id ?? "");
+      if (!progress) throw new ApiError(404, "build-not-found", "No such Build for this PR.");
+      return { status: 200, body: progress };
+    }));
+}
+
+function buildRoute(handle: (repo: string, number: number, request: ApiRequest) => ReturnType<ApiHandler>): ApiHandler {
+  return async (request) => {
+    const repo = `${request.params.owner}/${request.params.name}`;
+    const supplied = request.params.number ?? "";
+    const number = Number(supplied);
+    if (!isRepositoryId(repo) || !/^\d+$/.test(supplied) || !positiveInteger(number)) {
+      throw new ApiError(400, "invalid-pr", "Provide a repository and a positive PR number.");
+    }
+    try {
+      return await handle(repo, number, request);
+    } catch (error) {
+      if (!(error instanceof BuildRequestError)) throw error;
+      switch (error.code) {
+        case "not-watched":
+        case "pr-not-found":
+          throw new ApiError(404, error.code, error.message);
+        case "head-changed":
+        case "build-in-progress":
+          throw new ApiError(409, error.code, error.message);
+        case "github-unavailable":
+          throw new ApiError(502, error.code, error.message);
+        default:
+          throw new ApiError(500, error.code, error.message);
+      }
+    }
+  };
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : "agentWatch could not access its builder settings.";
+}

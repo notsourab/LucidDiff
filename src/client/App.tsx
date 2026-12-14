@@ -1,3 +1,4 @@
+import { BuilderSettings } from "./Build.tsx";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Reader } from "./Reader.tsx";
 import {
@@ -299,6 +300,7 @@ function Settings({
           Watch repo
         </button>
       </form>
+      <BuilderSettings repos={repos.watchedRepos} />
       {error && (
         <p role="alert" className="error">
           {error}

@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { call, type WatchedRepo } from "./api.ts";
+
+type Estimate = { headSha: string; changedFiles: number; changedLines: number; estimatedTokens: number; skip: boolean };
+type Progress = { id: string; state: string; error?: string };
+type Settings = { command: string[]; clonePaths: Record<string, string> };
+const route = "/api/settings/builder";
+
+export function Build({ path, reload }: { path: string; reload: () => void }) {
+  const [estimate, setEstimate] = useState<Estimate>();
+  const [status, update] = useState("");
+  const [error, fail] = useState("");
+  const [busy, lock] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  async function refresh(start: boolean) {
+    lock(true);
+    fail("");
+    update(start ? "Starting Build…" : "Estimating Build…");
+    setEstimate(undefined);
+    try {
+      if (!start || !estimate) {
+        const size = await call<Estimate>("GET", path + "/build-estimate");
+        if (!size.skip) setEstimate(size);
+        update(size.skip ? "Already explained at this commit." : "");
+        if (size.skip) reload();
+        return;
+      }
+      let progress = await call<Progress>("POST", path + "/build", { headSha: estimate.headSha });
+      while (mounted.current) {
+        if (progress.state === "failed") throw new Error(progress.error ?? "Build failed.");
+        if (["complete", "skipped"].includes(progress.state)) {
+          update(progress.state === "complete" ? "Build complete." : "Already explained at this commit.");
+          reload();
+          break;
+        }
+        update("Build · " + progress.state + "…");
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (!mounted.current) break;
+        progress = await call<Progress>("GET", path + "/build/" + progress.id);
+      }
+    } catch (e) {
+      update("");
+      fail(e instanceof Error ? e.message : String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <div className="build">
+      <button className="primary" disabled={busy} onClick={() => refresh(false)}>
+        Refresh
+      </button>
+      <span role="status">{status}</span>
+      {error && (
+        <span role="alert" className="error">
+          {error}
+        </span>
+      )}
+      {estimate && (
+        <>
+          <span>
+            About {estimate.estimatedTokens.toLocaleString()} tokens · {estimate.changedFiles} files ·{" "}
+            {estimate.changedLines} changed lines
+          </span>
+          <button onClick={() => refresh(true)}>Start Build</button>
+          <button onClick={() => setEstimate(undefined)}>Cancel</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function BuilderSettings({ repos }: { repos: WatchedRepo[] }) {
+  const [settings, edit] = useState<Settings>();
+  const [command, setCommand] = useState("");
+  const [status, update] = useState("");
+  const [error, fail] = useState("");
+  useEffect(() => {
+    call<Settings>("GET", route).then(
+      (s) => {
+        edit(s);
+        setCommand(s.command.join("\n"));
+      },
+      (e) => fail(e.message),
+    );
+  }, []);
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    fail("");
+    update("Saving…");
+    if (!settings) return;
+    try {
+      const clonePaths = Object.fromEntries(Object.entries(settings.clonePaths).filter(([, path]) => path));
+      await call("PUT", route, { ...settings, command: command.trim() ? command.trim().split("\n") : [], clonePaths });
+      update("Builder saved.");
+    } catch (e) {
+      update("");
+      fail(e instanceof Error ? e.message : String(e));
+    }
+  }
+  return (
+    <section>
+      <h3>Builder</h3>
+      {settings && (
+        <form className="builder" onSubmit={save} onChange={() => update("")}>
+          <label>
+            Trusted executable and arguments, one per line
+            <textarea
+              rows={3}
+              value={command}
+              onChange={(e) => setCommand(e.target.value)}
+              placeholder="/absolute/path/to/builder"
+            />
+          </label>
+          {repos.map(({ repo }) => (
+            <label key={repo}>
+              Local clone of {repo} (optional)
+              <input
+                placeholder="Leave blank for a shallow clone"
+                value={settings.clonePaths[repo.toLowerCase()] ?? ""}
+                onChange={(e) =>
+                  edit({ ...settings, clonePaths: { ...settings.clonePaths, [repo.toLowerCase()]: e.target.value } })
+                }
+              />
+            </label>
+          ))}
+          <div>
+            <button type="submit" className="primary">
+              Save builder
+            </button>{" "}
+            <span role="status">{status}</span>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

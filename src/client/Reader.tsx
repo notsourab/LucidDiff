@@ -1,3 +1,4 @@
+import { Build } from "./Build.tsx";
 import { useEffect, useState } from "react";
 import type {
   Claim,
@@ -14,10 +15,12 @@ const labels = { "application-code": "Application code", infrastructure: "Infras
 
 export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
   const path = `/api/watched-repos/${repoPath(repo)}/pull-requests/${pr.number}`;
+  const [generation, reload] = useState(0);
   const [data, read] = useState<Reading>();
   const [error, fail] = useState("");
   useEffect(() => {
     let current = true;
+    fail("");
     call<Reading>("GET", path + "/explanation").then(
       (result) => current && read(result),
       (e) => current && fail(e.message),
@@ -25,10 +28,11 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
     return () => {
       current = false;
     };
-  }, [path]);
+  }, [path, generation]);
   const revision = data?.explanation?.revisions.at(-1);
   return (
     <>
+      <Build path={path} reload={() => reload((n) => n + 1)} />
       {error && (
         <p role="alert" className="error">
           {error}
