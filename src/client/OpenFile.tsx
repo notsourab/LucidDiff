@@ -125,6 +125,8 @@ export function OpenFile({ onClose }: { onClose: () => void }) {
               path={preview.importId && check ? "/api/explanations/open/" + preview.importId : ""}
               revision={revision}
               coverage={check?.coverage ?? null}
+              repo={file.repository}
+              diagrams={check?.passed ? check.diagrams : []}
               verdicts={check?.claims ?? []}
             />
           </article>

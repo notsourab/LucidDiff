@@ -1,4 +1,5 @@
 import type { Claim, ClaimCheck, CodeReference, Coverage, Revision, RevisionCheck } from "../../shared/explanation.js";
+import type { DiagramCheck } from "../domain/change-diagrams.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
@@ -8,7 +9,7 @@ import { err, ok, type Result } from "../lib/result.js";
 export class CheckService {
   constructor(
     private readonly github: GitHubGateway,
-    private readonly architecture?: (repository: string, pullRequest: PullRequestDetail, revision: Revision) => Promise<string[]>,
+    private readonly architecture?: (repository: string, pullRequest: PullRequestDetail, revision: Revision) => Promise<DiagramCheck>,
   ) {}
 
   async check(
@@ -19,7 +20,8 @@ export class CheckService {
 
     const position = listed.value.indexOf(revision.commit);
     const commits = new Set(listed.value.slice(0, position + 1));
-    const problems = await this.architecture?.(repository, pullRequest, revision) ?? [];
+    const architecture = await this.architecture?.(repository, pullRequest, revision);
+    const problems = architecture?.problems ?? [];
     let files: PullRequestFile[] = [];
 
     if (position < 0) {
@@ -69,11 +71,27 @@ export class CheckService {
       verdicts.push({ id: claim.id, passed, reasons });
     }
 
+    for (const change of architecture?.changes ?? []) {
+      const references = change.kind === "add-component" ? change.component.references
+        : change.kind === "update-component" ? change.references
+          : change.kind === "add-relation" ? change.relation.references : [];
+      for (const reference of references) {
+        if (!commits.has(reference.commit) || !changedPaths.has(reference.file)) {
+          problems.push(`Diagram evidence ${reference.file} at ${reference.commit} is outside this PR's change.`);
+          continue;
+        }
+        const lines = await this.lineCount(repository, reference, lineCounts);
+        if (!lines.ok) return lines;
+        if (lines.value === null || reference.endLine > lines.value) problems.push(`Invalid diagram evidence in ${reference.file}.`);
+      }
+    }
+
     return ok({
       passed: problems.length === 0 && verdicts.every((verdict) => verdict.passed),
       claims: verdicts,
       coverage: computeCoverage(passing, files),
       problems,
+      ...(architecture?.views.length ? { diagrams: architecture.views } : {}),
     });
   }
 

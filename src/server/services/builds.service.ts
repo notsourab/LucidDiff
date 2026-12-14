@@ -8,6 +8,7 @@ import type { BuilderGateway } from "../gateways/builder.gateway.js";
 import { withGitWorktree } from "../gateways/git-worktree.gateway.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { BUILD_PROCEDURE } from "../procedures/build.js";
+import { CHANGE_DIAGRAMS_PROCEDURE } from "../procedures/change-diagrams.js";
 import { CHALLENGE_PROCEDURE } from "../procedures/challenge.js";
 import type { BuilderSettings, FileBuilderSettingsRepository } from "../repositories/builder-settings.repository.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
@@ -84,7 +85,7 @@ export class BuildsService {
     // Include the diff and approximate the fresh analysis needed for each changed file.
     const characters = patches.reduce((sum, patch) => sum + patch.length, 0);
     const map = await this.mapSnapshot?.(repo.id, repo.baseBranch, pullRequest.baseSha);
-    const mapCharacters = map ? JSON.stringify(map).length : 0;
+    const mapCharacters = map ? JSON.stringify(map).length + CHANGE_DIAGRAMS_PROCEDURE.length : 0;
     const estimatedTokens = Math.ceil((BUILD_PROCEDURE.length + pullRequest.description.length + characters + mapCharacters) / 4)
       + 200 * plan.changedFiles.length;
     return {
@@ -206,7 +207,7 @@ export class BuildsService {
         signal.throwIfAborted();
         progress.state = "building";
         const returned = await this.builder.build({
-          procedure: BUILD_PROCEDURE,
+          procedure: map ? BUILD_PROCEDURE + CHANGE_DIAGRAMS_PROCEDURE : BUILD_PROCEDURE,
           ...(map ? { map } : {}),
           repository: repo.id,
           pullRequest,

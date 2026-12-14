@@ -19,10 +19,15 @@ const MAP = `${PATH}/map`;
 const PR = `${PATH}/pull-requests/101`;
 const API_ID = "web.ts#Api";
 const SEARCH_ID = "web.ts#search";
+const LEGACY_ID = "web.ts#legacy";
+const MODERN_ID = "web.ts#modern";
+const WORKER_ID = "worker.ts#Worker";
+const RUN_ID = "worker.ts#run";
 const FILES = {
   "web.ts": "export function search() { return 10; }\nexport class Api {}\n",
   "infra.tf": "resource \"aws_lambda_function\" \"worker\" {}\n",
   "pipeline.sql": "SELECT id FROM learners;\n",
+  "worker.ts": "export function run() { return 10; }\n",
 };
 const AFTER = "export function search() { return 25; }\nexport class Api {}\n";
 const exec = promisify(execFile);
@@ -115,6 +120,60 @@ it("Checks a Revision's map component references and folds only the Checked merg
   expect(await app.get(MAP)).toEqual(folded);
 });
 
+it("derives before–after application slides at app and service levels from a single Checked map", async () => {
+  const { app, github, head, base } = await fixture({
+    async buildMap(input) { return mapGraph(input.commit); },
+    async build(input) {
+      expect(input.map?.commit).toBe(input.pullRequest.baseSha);
+      expect(input.procedure).toContain("lowest map level");
+      const built = revision(input, SEARCH_ID);
+      const block = built.blocks[0]!;
+      delete block.diagram;
+      block.claims.push({ id: "worker-change", text: "The worker accepts the enlarged page.", references: [source("worker.ts", head)] });
+      block.diagrams = [
+        { mapCommit: base, levelId: null, question: "Which services change?", componentIds: [API_ID, WORKER_ID],
+          changes: [], claimIdsByElement: {} },
+        { mapCommit: base, levelId: API_ID, question: "How does search build the page?",
+          componentIds: [SEARCH_ID, LEGACY_ID, MODERN_ID, WORKER_ID],
+          changes: [
+            { kind: "update-component", componentId: SEARCH_ID, references: [source("web.ts", head)] },
+            { kind: "remove-component", componentId: LEGACY_ID },
+            { kind: "add-component", component: component(head, MODERN_ID, "Modern query", "application-code", API_ID) },
+          ],
+          claimIdsByElement: { [SEARCH_ID]: ["change"], [LEGACY_ID]: ["change"], [MODERN_ID]: ["change"] } },
+        { mapCommit: base, levelId: WORKER_ID, question: "What size page reaches the worker?",
+          componentIds: [RUN_ID, API_ID],
+          changes: [{ kind: "update-component", componentId: RUN_ID, references: [source("worker.ts", head)] }],
+          claimIdsByElement: { [RUN_ID]: ["worker-change"] } },
+      ];
+      return built;
+    },
+  });
+  expect((await app.post(MAP, {})).status).toBe(200);
+  expect(await buildRevision(app, head)).toMatchObject({ state: "complete" });
+  const response = await app.get(`${PR}/explanation`);
+  const slides = response.body.check.diagrams[0].slides;
+  expect(slides).toHaveLength(3);
+  expect(slides[0]).toMatchObject({
+    levelId: null,
+    nodes: [{ id: API_ID, change: "changed" }, { id: WORKER_ID, change: "changed" }],
+  });
+  expect(slides[1]).toMatchObject({ levelId: API_ID, nodes: [
+    { id: SEARCH_ID, change: "changed", references: [source("web.ts", base)], afterReferences: [source("web.ts", head)], claimIds: ["change"] },
+    { id: LEGACY_ID, change: "removed" },
+    { id: MODERN_ID, change: "added" },
+    { id: WORKER_ID, change: "changed" },
+  ] });
+  expect(slides[2]).toMatchObject({ levelId: WORKER_ID, nodes: [{ id: RUN_ID, change: "changed" }, { id: API_ID, change: "changed" }] });
+  const codeRef = new URLSearchParams({ file: "web.ts", commit: head, startLine: "1", endLine: "1" });
+  expect(await app.get(`${PR}/code?${codeRef}`)).toMatchObject({ status: 200, body: { text: expect.stringContaining("25") } });
+  github.merge();
+  const folded = await app.get(MAP);
+  expect(folded.body.map.components.some(({ id }: MapComponent) => id === LEGACY_ID)).toBe(false);
+  expect(folded.body.map.components.some(({ id }: MapComponent) => id === MODERN_ID)).toBe(true);
+  expect((await app.get(`${PR}/explanation`)).body.check.diagrams[0].slides).toEqual(slides);
+});
+
 async function buildRevision(app: Awaited<ReturnType<typeof startAgentWatch>>, sha: string) {
   const started = await app.post(`${PR}/build`, { headSha: sha });
   expect(started.status).toBe(202);
@@ -139,10 +198,16 @@ function mapGraph(commit: string) {
     components: [
       { ...component(commit, API_ID, "Web API", "application-code", null), openWikiUrl: "https://wiki.example.org/api" },
       component(commit, SEARCH_ID, "Learner search", "application-code", API_ID),
+      component(commit, LEGACY_ID, "Legacy query", "application-code", API_ID),
+      component(commit, WORKER_ID, "Worker", "application-code", null),
+      component(commit, RUN_ID, "Worker runtime", "application-code", WORKER_ID),
       component(commit, "infra.tf#Worker", "Worker deployment", "infrastructure", null),
       component(commit, "pipeline.sql#Learners", "Learners", "data-flow", null),
     ],
-    relations: [{ sourceId: API_ID, targetId: "infra.tf#Worker", kind: "depends-on", references: [source("web.ts", commit)] }],
+    relations: [
+      { sourceId: API_ID, targetId: "infra.tf#Worker", kind: "depends-on", references: [source("web.ts", commit)] },
+      { sourceId: SEARCH_ID, targetId: RUN_ID, kind: "calls", references: [source("web.ts", commit)] },
+    ],
   };
 }
 
@@ -189,11 +254,11 @@ class MapFixtureGitHub extends FakeGitHub implements MapGitHubGateway {
 
   override async getPullRequestCommits() { return ok([this.head]); }
 
-  override async getChangedFiles() { return ok([{ path: "web.ts" }]); }
+  override async getChangedFiles() { return ok([{ path: "web.ts" }, { path: "worker.ts" }]); }
 
   override async getFileAtCommit(_repository: string, path: string, commit: string) {
     if (path === "web.ts" && commit === this.head) return ok(AFTER);
-    const contents = commit === this.base ? FILES[path as keyof typeof FILES] : undefined;
+    const contents = [this.base, this.head].includes(commit) ? FILES[path as keyof typeof FILES] : undefined;
     return contents ? ok(contents) : err({ kind: "not-found" as const });
   }
 }
