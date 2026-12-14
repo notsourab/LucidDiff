@@ -1,3 +1,5 @@
+import { parseCodeReference, positiveInteger } from "../domain/explanation.js";
+import type { ExplanationError, ExplanationsService } from "../services/explanations.service.js";
 import { isBranchName, isRepositoryId, type WatchedRepo } from "../domain/watched-repo.js";
 import type { ListedPullRequest, PullRequests } from "../services/pull-requests.service.js";
 import type { WatchedRepoError, WatchedRepos } from "../services/watched-repos.service.js";
@@ -6,10 +8,11 @@ import { errorReply, Router, type ApiReply, type ApiRequest } from "./router.js"
 export interface ApiServices {
   watchedRepos: WatchedRepos;
   pullRequests: PullRequests;
+  explanations: ExplanationsService;
 }
 
 /** The local HTTP API. The browser app is its only caller. */
-export function apiRoutes({ watchedRepos, pullRequests }: ApiServices): Router {
+export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServices): Router {
   return new Router()
     .on("GET", "/api/watched-repos", async () => {
       const result = await watchedRepos.list();
@@ -57,6 +60,25 @@ export function apiRoutes({ watchedRepos, pullRequests }: ApiServices): Router {
           pullRequests: result.value.pullRequests.map(pullRequestDto),
         },
       };
+    })
+    .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation", async (request) => {
+      const number = Number(request.params.number);
+      if (!positiveInteger(number)) return invalidPullRequest();
+      const result = await explanations.get(repoParam(request), number);
+      return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
+    })
+    .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/code", async (request) => {
+      const number = Number(request.params.number);
+      if (!positiveInteger(number)) return invalidPullRequest();
+      const reference = parseCodeReference({
+        file: request.query.get("file"),
+        commit: request.query.get("commit"),
+        startLine: Number(request.query.get("startLine")),
+        endLine: Number(request.query.get("endLine")),
+      });
+      if (!reference) return errorReply(400, "invalid-code-reference", "A file, commit and inclusive line range are required");
+      const result = await explanations.code(repoParam(request), number, reference);
+      return result.ok ? { status: 200, body: { text: result.value } } : serviceErrorReply(result.error);
     });
 }
 
@@ -71,6 +93,7 @@ async function jsonObject(request: ApiRequest): Promise<Record<string, unknown>>
   return value as Record<string, unknown>;
 }
 
+const invalidPullRequest = () => errorReply(400, "invalid-pr", "PR number must be a positive integer");
 const invalidRepo = () => errorReply(400, "invalid-repo", 'repo must be "owner/name"');
 const invalidBaseBranch = () => errorReply(400, "invalid-base-branch", "baseBranch must be a branch name");
 
@@ -98,8 +121,14 @@ function pullRequestDto({ pullRequest, explanation }: ListedPullRequest) {
   };
 }
 
-function serviceErrorReply(error: WatchedRepoError): ApiReply {
+function serviceErrorReply(error: ExplanationError): ApiReply {
   switch (error.kind) {
+    case "pr-not-found":
+      return errorReply(404, error.kind, "No such PR is visible to your GitHub login");
+    case "code-not-found":
+      return errorReply(404, error.kind, "The cited code is unavailable");
+    case "explanation-unreadable":
+      return errorReply(500, error.kind, error.reason);
     case "repo-not-found":
       return errorReply(404, error.kind, "No such repository is visible to your GitHub login");
     case "already-watched":

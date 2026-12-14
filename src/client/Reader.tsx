@@ -1,0 +1,196 @@
+import { useEffect, useState } from "react";
+import type { Claim, CodeReference, ExplanationFile, Coverage, Revision } from "../shared/explanation.ts";
+import { call, repoPath, type PullRequest } from "./api.ts";
+
+type Reading = { explanation: ExplanationFile | null; coverage: Coverage | null };
+const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
+
+export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
+  const path = `/api/watched-repos/${repoPath(repo)}/pull-requests/${pr.number}`;
+  const [data, read] = useState<Reading>();
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let current = true;
+    call<Reading>("GET", path + "/explanation").then(
+      (result) => current && read(result),
+      (e) => current && fail(e.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [path]);
+  const revision = data?.explanation?.revisions.at(-1);
+  return (
+    <>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {!error && !data && <p role="status">Opening Explanation…</p>}
+      {data && !revision && <p className="muted">Not yet explained</p>}
+      {revision && <RevisionView path={path} revision={revision} coverage={data?.coverage ?? null} />}
+    </>
+  );
+}
+
+export function RevisionView({
+  path,
+  revision: r,
+  coverage,
+}: {
+  path: string;
+  revision: Revision;
+  coverage: Coverage | null;
+}) {
+  const claims = (items: Claim[]) => items.map((c) => <Evidence key={c.id} claim={c} path={path} />);
+  const missed = coverage?.changedFiles.filter((f) => !coverage.coveredFiles.includes(f));
+  return (
+    <>
+      <p className="meta">
+        Revision {r.number} · <code>{r.commit.slice(0, 7)}</code> · {r.builder.agent} / {r.builder.model}
+      </p>
+      <section className="intent">
+        <div>
+          <h3>Asked</h3>
+          <p>{r.asked}</p>
+          <details>
+            <summary>{r.issue.source === "issue" ? "Issue snapshot" : "From PR description"}</summary>
+            <strong>{r.issue.title}</strong>
+            <p className="snapshot">{r.issue.body}</p>
+            {r.issue.source === "issue" && (
+              <a href={r.issue.url} target="_blank" rel="noreferrer">
+                View Issue ↗
+              </a>
+            )}
+          </details>
+        </div>
+        <div>
+          <h3>Delivered</h3>
+          {claims(r.delivered)}
+        </div>
+      </section>
+      {r.outOfScope.length > 0 && (
+        <section>
+          <h3>Out-of-scope changes</h3>
+          {claims(r.outOfScope)}
+        </section>
+      )}
+      {coverage && (
+        <section className="coverage">
+          <strong>Coverage</strong>
+          <progress value={coverage.ratio} max={1} aria-label="Coverage" />
+          <span>
+            {coverage.coveredFiles.length} of {coverage.changedFiles.length} files
+          </span>
+          {!!missed?.length && (
+            <details>
+              <summary>Unexplained files</summary>
+              {missed.map((f) => (
+                <div key={f}>
+                  <code>{f}</code>
+                </div>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+      {r.uncertainty.length > 0 && (
+        <section>
+          <h3>Uncertainty</h3>
+          {claims(r.uncertainty)}
+        </section>
+      )}
+      <section>
+        <h3>
+          Risks <small>{r.risks.length}</small>
+        </h3>
+        {(["high", "medium", "low"] as const).flatMap((level) =>
+          r.risks
+            .filter((risk) => risk.severity === level)
+            .map((risk) => (
+              <details className={"risk " + level} key={risk.id} open={level === "high"}>
+                <summary>
+                  <span className="tier">{level}</span>
+                  {risk.text}
+                </summary>
+                {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
+                <Sources path={path} claim={risk} expanded />
+              </details>
+            )),
+        )}
+      </section>
+      {r.blocks.map((block, i) => (
+        <section key={i}>
+          <h3>{labels[block.kind]}</h3>
+          <strong>{block.title}</strong>
+          {claims(block.claims)}
+          <p className="question">{block.question}</p>
+        </section>
+      ))}
+      <section>
+        <h3>
+          Unapplied suggestions <small>{r.unappliedSuggestions.count}</small>
+        </h3>
+        {r.unappliedSuggestions.links.map((link, i) => (
+          <a href={link} target="_blank" rel="noreferrer" key={i}>
+            Suggestion {i + 1} ↗{" "}
+          </a>
+        ))}
+      </section>
+      {!!r.quiz.length && (
+        <section>
+          <h3>Quiz</h3>
+          {r.quiz.map((q) => (
+            <p key={q.id}>{q.question}</p>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+export function Evidence({ path, claim }: { path: string; claim: Claim }) {
+  return (
+    <div className="claim">
+      {claim.text}
+      <Sources path={path} claim={claim} />
+    </div>
+  );
+}
+
+function Sources({ path, claim, expanded = false }: { path: string; claim: Claim; expanded?: boolean }) {
+  return claim.references.map((ref, i) => <Snippet key={i} path={path} source={ref} expanded={expanded} />);
+}
+
+function Snippet({ path, source, expanded }: { path: string; source: CodeReference; expanded: boolean }) {
+  const [open, toggle] = useState(expanded);
+  const [code, show] = useState<string>();
+  const [error, fail] = useState("");
+  const query = new URLSearchParams({
+    file: source.file,
+    commit: source.commit,
+    startLine: String(source.startLine),
+    endLine: String(source.endLine),
+  });
+  const url = path + "/code?" + query;
+  useEffect(() => {
+    if (!open || code !== undefined) return;
+    let current = true;
+    call<{ text: string }>("GET", url).then(
+      (result) => current && show(result.text),
+      (e) => current && fail(e.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [url, open, code]);
+  return (
+    <details className="source" open={open} onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>
+        {source.file} · L{source.startLine}–{source.endLine} · {source.commit.slice(0, 7)}
+      </summary>
+      {error ? <p className="error">{error}</p> : <pre>{code ?? "Reading code…"}</pre>}
+    </details>
+  );
+}

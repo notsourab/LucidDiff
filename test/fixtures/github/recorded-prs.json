@@ -97,7 +97,47 @@
           "updatedAt": "2026-12-03T15:00:00Z",
           "mergedAt": "2026-12-03T15:00:00Z"
         }
-      ]
+      ],
+      "details": {
+        "101": {
+          "description": "Allow filtering learner search by cohort. Closes #72.",
+          "baseSha": "b123456789012345678901234567890123456789",
+          "headBranch": "filter-learners-by-cohort",
+          "commits": [
+            "a123456789012345678901234567890123456789",
+            "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          ],
+          "changedFiles": {
+            "a123456789012345678901234567890123456789": [
+              {
+                "path": "src/learners/search.ts",
+                "patch": "@@ -1,3 +1,6 @@\n export function search(learners, cohort) {\n+  if (cohort) return learners.filter((learner) => learner.cohort === cohort);\n+  return learners;\n }"
+              }
+            ],
+            "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678": [
+              {
+                "path": "src/learners/search.ts",
+                "patch": "@@ -1,3 +1,6 @@\n export function search(learners, cohort) {\n+  if (cohort) return learners.filter((learner) => learner.cohort === cohort);\n+  return learners;\n }"
+              },
+              {
+                "path": "test/learners/search.test.ts"
+              }
+            ]
+          },
+          "files": {
+            "b123456789012345678901234567890123456789": {
+              "src/learners/search.ts": "export function search(learners) {\n  return learners;\n}\n"
+            },
+            "a123456789012345678901234567890123456789": {
+              "src/learners/search.ts": "export function search(learners, cohort) {\n  if (cohort) return learners.filter((learner) => learner.cohort === cohort);\n  return learners;\n}\n"
+            },
+            "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678": {
+              "src/learners/search.ts": "export function search(learners, cohort) {\n  if (cohort) return learners.filter((learner) => learner.cohort === cohort);\n  return learners;\n}\n",
+              "test/learners/search.test.ts": "describe('learner search', () => {\n  it('returns only the requested cohort', () => {\n    expect(search(learners, '2026')).toEqual([learner2026]);\n  });\n});\n"
+            }
+          }
+        }
+      }
     },
     {
       "id": "acme/infra",

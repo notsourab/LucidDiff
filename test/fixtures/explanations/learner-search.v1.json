@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "repository": "acme/pathways",
+  "pullRequest": 101,
+  "revisions": [
+    {
+      "number": 1,
+      "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "builder": {
+        "agent": "Codex",
+        "model": "gpt-6"
+      },
+      "issue": {
+        "source": "issue",
+        "title": "Filter learner search by cohort",
+        "body": "Let a reviewer filter search to a single cohort while preserving the unfiltered search.",
+        "url": "https://github.com/acme/pathways/issues/72"
+      },
+      "asked": "Let reviewers narrow learner search to a single cohort.",
+      "delivered": [
+        {
+          "id": "search-filter",
+          "text": "Search returns learners from the selected cohort and keeps the default search behavior.",
+          "references": [
+            {
+              "file": "src/learners/search.ts",
+              "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "startLine": 1,
+              "endLine": 3
+            }
+          ]
+        }
+      ],
+      "outOfScope": [],
+      "uncertainty": [
+        {
+          "id": "cohort-format",
+          "text": "The filter compares cohort identifiers exactly. This change does not establish which identifier formats callers send.",
+          "references": [
+            {
+              "file": "src/learners/search.ts",
+              "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "startLine": 2,
+              "endLine": 2
+            }
+          ]
+        }
+      ],
+      "risks": [
+        {
+          "id": "unexpected-id",
+          "text": "An identifier with leading or trailing spaces returns an empty set instead of matching the intended cohort.",
+          "references": [
+            {
+              "file": "src/learners/search.ts",
+              "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "startLine": 2,
+              "endLine": 2
+            }
+          ],
+          "severity": "high",
+          "challenged": false
+        },
+        {
+          "id": "filter-cost",
+          "text": "Search iterates over the returned learners when a cohort is selected.",
+          "references": [
+            {
+              "file": "src/learners/search.ts",
+              "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+              "startLine": 2,
+              "endLine": 2
+            }
+          ],
+          "severity": "low",
+          "challenged": false
+        }
+      ],
+      "blocks": [
+        {
+          "kind": "application-code",
+          "title": "Learner search",
+          "claims": [
+            {
+              "id": "default-search",
+              "text": "Without a cohort, the same learner list is returned.",
+              "references": [
+                {
+                  "file": "src/learners/search.ts",
+                  "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+                  "startLine": 3,
+                  "endLine": 3
+                }
+              ]
+            }
+          ],
+          "question": "What happens when a search omits the cohort?"
+        }
+      ],
+      "unappliedSuggestions": {
+        "count": 1,
+        "links": [
+          "https://github.com/acme/pathways/pull/101#discussion_r10"
+        ]
+      },
+      "quiz": [
+        {
+          "id": "unknown-cohort",
+          "question": "What if the cohort does not match any learner?",
+          "options": [
+            "Everyone is returned",
+            "The result is empty"
+          ],
+          "answer": 1,
+          "explanation": {
+            "id": "unknown-cohort-answer",
+            "text": "The cohort filter keeps only exact matches.",
+            "references": [
+              {
+                "file": "src/learners/search.ts",
+                "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+                "startLine": 2,
+                "endLine": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

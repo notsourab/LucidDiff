@@ -40,7 +40,7 @@ export class ApiFailure extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? {} : { "content-type": "application/json" },
@@ -57,7 +57,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return json as T;
 }
 
-const repoPath = (repo: string) => repo.split("/").map(encodeURIComponent).join("/");
+export const repoPath = (repo: string) => repo.split("/").map(encodeURIComponent).join("/");
 
 export const api = {
   watchedRepos: () => call<WatchedRepos>("GET", "/api/watched-repos"),

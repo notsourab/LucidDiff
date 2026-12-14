@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import type { GitHubError, GitHubRepository, PullRequest, PullRequestState } from "../domain/github.js";
+import type {
+  GitHubError, GitHubRepository, PullRequest, PullRequestDetail, PullRequestFile, PullRequestState,
+} from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { GitHubGateway, PullRequestQuery } from "./github.gateway.js";
@@ -50,6 +52,34 @@ interface GhPullRequest {
   mergedAt: string | null;
 }
 
+interface RestPullRequest {
+  number: number;
+  title: string;
+  html_url: string;
+  user: { login: string } | null;
+  state: "open" | "closed";
+  draft: boolean;
+  base: { ref: string; sha: string };
+  head: { ref: string; sha: string };
+  updated_at: string;
+  merged_at: string | null;
+  body: string | null;
+}
+
+interface RestChangedFile {
+  filename: string;
+  previous_filename?: string;
+  patch?: string;
+}
+
+function changedFile(file: RestChangedFile): PullRequestFile {
+  return {
+    path: file.filename,
+    ...(file.previous_filename === undefined ? {} : { previousPath: file.previous_filename }),
+    ...(file.patch === undefined ? {} : { patch: file.patch }),
+  };
+}
+
 const STATES: Record<GhPullRequest["state"], PullRequestState> = {
   OPEN: "open",
   CLOSED: "closed",
@@ -65,6 +95,74 @@ export class GhCliGateway implements GitHubGateway {
     if (!result.ok) return result;
     const repo = result.value;
     return ok({ id: repo.nameWithOwner, url: repo.url, defaultBranch: repo.defaultBranchRef?.name ?? "main" });
+  }
+
+  async getPullRequest(repositoryId: string, pullRequest: number): Promise<Result<PullRequestDetail, GitHubError>> {
+    const result = await this.json<RestPullRequest>(["api", `repos/${repositoryId}/pulls/${pullRequest}`]);
+    if (!result.ok) return result;
+    const pr = result.value;
+    return ok({
+      number: pr.number,
+      title: pr.title,
+      url: pr.html_url,
+      author: pr.user?.login ?? "ghost",
+      state: pr.merged_at ? "merged" : pr.state,
+      isDraft: pr.draft,
+      baseBranch: pr.base.ref,
+      baseSha: pr.base.sha,
+      headSha: pr.head.sha,
+      headBranch: pr.head.ref,
+      updatedAt: pr.updated_at,
+      mergedAt: pr.merged_at,
+      description: pr.body ?? "",
+    });
+  }
+
+  async getPullRequestCommits(repositoryId: string, pullRequest: number): Promise<Result<string[], GitHubError>> {
+    const endpoint = `repos/${repositoryId}/pulls/${pullRequest}/commits?per_page=100`;
+    const result = await this.json<{ sha: string }[][]>(["api", "--paginate", "--slurp", endpoint]);
+    if (!result.ok) return result;
+    const commits = result.value.flat();
+    if (commits.length >= 250) {
+      return err({ kind: "unavailable", message: "GitHub may have truncated the PR's commit list" });
+    }
+    return ok(commits.map(({ sha }) => sha));
+  }
+
+  async getChangedFiles(
+    repositoryId: string, pullRequest: PullRequestDetail, commit: string,
+  ): Promise<Result<PullRequestFile[], GitHubError>> {
+    if (commit === pullRequest.headSha) {
+      const endpoint = `repos/${repositoryId}/pulls/${pullRequest.number}/files?per_page=100`;
+      const result = await this.json<RestChangedFile[][]>(["api", "--paginate", "--slurp", endpoint]);
+      if (!result.ok) return result;
+      const current = await this.getPullRequest(repositoryId, pullRequest.number);
+      if (!current.ok) return current;
+      if (current.value.headSha === commit && current.value.baseSha === pullRequest.baseSha) {
+        const files = result.value.flat();
+        if (files.length >= 3000) {
+          return err({ kind: "unavailable", message: "GitHub may have truncated the PR's changed file list" });
+        }
+        return ok(files.map(changedFile));
+      }
+    }
+
+    const comparison = await this.json<{ files?: RestChangedFile[] }>([
+      "api", `repos/${repositoryId}/compare/${pullRequest.baseSha}...${commit}?per_page=1`,
+    ]);
+    if (!comparison.ok) return comparison;
+    const files = comparison.value.files;
+    if (!files || files.length >= 300) {
+      return err({ kind: "unavailable", message: "GitHub may have truncated the commit's changed file list" });
+    }
+    return ok(files.map(changedFile));
+  }
+
+  getFileAtCommit(repositoryId: string, path: string, commit: string): Promise<Result<string, GitHubError>> {
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    return this.output([
+      "api", "-H", "Accept: application/vnd.github.raw+json", `repos/${repositoryId}/contents/${encodedPath}?ref=${commit}`,
+    ]);
   }
 
   async listPullRequests(
@@ -105,6 +203,17 @@ export class GhCliGateway implements GitHubGateway {
   }
 
   private async json<T>(args: string[]): Promise<Result<T, GitHubError>> {
+    const result = await this.output(args);
+    if (!result.ok) return result;
+    try {
+      // SAFETY: gh prints the requested fields in GitHub's documented shapes.
+      return ok(JSON.parse(result.value) as T);
+    } catch {
+      return err({ kind: "unavailable", message: "gh printed output agentWatch could not read" });
+    }
+  }
+
+  private async output(args: string[]): Promise<Result<string, GitHubError>> {
     const result = await this.gh(args);
     if (result.kind === "not-installed") {
       return err({
@@ -114,14 +223,9 @@ export class GhCliGateway implements GitHubGateway {
     }
     if (result.exitCode !== 0) {
       const message = result.stderr.trim() || `gh exited with code ${result.exitCode}`;
-      if (/Could not resolve to a Repository/i.test(message)) return err({ kind: "not-found" });
+      if (/Could not resolve to a Repository|HTTP 404/i.test(message)) return err({ kind: "not-found" });
       return err({ kind: "unavailable", message });
     }
-    try {
-      // SAFETY: gh prints exactly the --json fields requested, in GitHub's documented shapes.
-      return ok(JSON.parse(result.stdout) as T);
-    } catch {
-      return err({ kind: "unavailable", message: "gh printed output agentWatch could not read" });
-    }
+    return ok(result.stdout);
   }
 }

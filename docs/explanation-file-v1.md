@@ -1,0 +1,26 @@
+# Explanation file v1
+
+An Explanation file is UTF-8 JSON for one GitHub PR. Its top-level fields are `schemaVersion` (the integer `1`), `repository` (the GitHub `owner/name`), `pullRequest` (the PR number), and `revisions` (an array ordered by Revision number, starting at one).
+
+Each Revision has these fields.
+
+| Field | Value |
+| --- | --- |
+| `number` | One-based Revision number |
+| `commit` | Full lowercase Git commit SHA of the PR snapshot |
+| `builder` | Object containing `agent` and `model` strings |
+| `issue` | Issue snapshot with `source: "issue"`, `title`, `body`, and HTTPS `url`, or a PR snapshot with `source: "pr-description"`, `title`, and `body` |
+| `asked` | Brief description of what the Issue asked for |
+| `delivered`, `outOfScope`, `uncertainty` | Arrays of Claims |
+| `risks` | Array of Claims with `severity` (one of `high`, `medium`, `low`) and `challenged` (boolean) |
+| `blocks` | Array of Blocks |
+| `unappliedSuggestions` | Object containing `count` and an array of HTTPS `links` |
+| `quiz` | Array of optional Quiz questions, empty when omitted from the Explanation |
+
+A Claim has an `id` string, `text` string and a `references` array. Each reference specifies a repository-relative `file`, full lowercase Git `commit` SHA, and one-based inclusive `startLine` and `endLine`. The file contains references only. agentWatch requests the matching code from GitHub with the Reviewer's login and calculates Coverage from the PR's changed files.
+
+A Block has a `kind` (`application-code`, `infrastructure`, or `data-flow`), `title`, an array of `claims`, and a `question`. Its optional `diagram` has `elements` and `relations`. Each element has an `id`, `label`, `change`, and `claimIds`, and may include a `componentId`. Each relation has `source` and `target` element IDs, `label`, `change`, and `claimIds`. A `change` is one of `added`, `removed`, `changed`, or `unchanged`. The change marks indicate which elements and relations are present before and after the PR.
+
+Each Quiz question has an `id`, a `question`, at least two strings in `options`, an `answer` index starting at zero, and an `explanation` Claim. The chosen option is browser state.
+
+[The canned Learner search Explanation](../test/fixtures/explanations/learner-search.v1.json) shows the complete file shape. It describes a synthetic PR included in the GitHub recording used by the HTTP API tests.

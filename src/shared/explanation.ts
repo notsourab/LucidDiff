@@ -1,0 +1,92 @@
+export interface CodeReference {
+  file: string;
+  commit: string;
+  /** One-based inclusive line range. */
+  startLine: number;
+  endLine: number;
+}
+
+export interface Claim {
+  id: string;
+  text: string;
+  references: CodeReference[];
+}
+
+export interface Risk extends Claim {
+  severity: "high" | "medium" | "low";
+  challenged: boolean;
+}
+
+export type BlockKind = "application-code" | "infrastructure" | "data-flow";
+
+export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
+
+export interface DiagramElement {
+  id: string;
+  label: string;
+  change: ChangeMark;
+  claimIds: string[];
+  componentId?: string;
+}
+
+export interface DiagramRelation {
+  source: string;
+  target: string;
+  label: string;
+  change: ChangeMark;
+  claimIds: string[];
+}
+
+export interface Diagram {
+  elements: DiagramElement[];
+  relations: DiagramRelation[];
+}
+
+export interface Block {
+  kind: BlockKind;
+  title: string;
+  claims: Claim[];
+  question: string;
+  diagram?: Diagram;
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  /** Zero-based index into options. */
+  answer: number;
+  explanation: Claim;
+}
+
+export type IssueSnapshot =
+  | { source: "issue"; title: string; body: string; url: string }
+  | { source: "pr-description"; title: string; body: string };
+
+export interface Revision {
+  number: number;
+  commit: string;
+  builder: { agent: string; model: string };
+  issue: IssueSnapshot;
+  asked: string;
+  delivered: Claim[];
+  outOfScope: Claim[];
+  uncertainty: Claim[];
+  risks: Risk[];
+  blocks: Block[];
+  unappliedSuggestions: { count: number; links: string[] };
+  quiz: QuizQuestion[];
+}
+
+export interface ExplanationFile {
+  schemaVersion: 1;
+  repository: string;
+  pullRequest: number;
+  revisions: Revision[];
+}
+
+export interface Coverage {
+  coveredFiles: string[];
+  changedFiles: string[];
+  ratio: number;
+}

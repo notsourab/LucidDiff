@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiFailure, type PullRequest, type PullRequestState, type WatchedRepo, type WatchedRepos } from "./api.ts";
+import { Reader } from "./Reader.tsx";
+import {
+  api,
+  ApiFailure,
+  type PullRequest,
+  type PullRequestState,
+  type WatchedRepo,
+  type WatchedRepos,
+} from "./api.ts";
 
 type Load<T> = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "loaded"; value: T };
 
@@ -23,7 +31,14 @@ export function App() {
   }, [reload]);
 
   if (repos.kind === "loading") return <Shell>Loading…</Shell>;
-  if (repos.kind === "failed") return <Shell><p role="alert" className="error">{repos.message}</p></Shell>;
+  if (repos.kind === "failed")
+    return (
+      <Shell>
+        <p role="alert" className="error">
+          {repos.message}
+        </p>
+      </Shell>
+    );
 
   const { current, watchedRepos } = repos.value;
   const settingsOpen = showSettings || current === null;
@@ -56,18 +71,35 @@ export function App() {
             </label>
           )}
           {current !== null && (
-            <button type="button" className="quiet" aria-pressed={showSettings} onClick={() => setShowSettings((s) => !s)}>
+            <button
+              type="button"
+              className="quiet"
+              aria-pressed={showSettings}
+              onClick={() => setShowSettings((s) => !s)}
+            >
               Settings
             </button>
           )}
         </>
       }
     >
-      {switchError && <p role="alert" className="error">{switchError}</p>}
+      {switchError && (
+        <p role="alert" className="error">
+          {switchError}
+        </p>
+      )}
       {settingsOpen ? (
-        <Settings repos={repos.value} onChange={reload} onDone={current === null ? undefined : () => setShowSettings(false)} />
+        <Settings
+          repos={repos.value}
+          onChange={reload}
+          onDone={current === null ? undefined : () => setShowSettings(false)}
+        />
       ) : (
-        <PullRequests key={current} repo={current} baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""} />
+        <PullRequests
+          key={current}
+          repo={current}
+          baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""}
+        />
       )}
     </Shell>
   );
@@ -77,7 +109,14 @@ function Shell({ header, children }: { header?: ReactNode; children: ReactNode }
   return (
     <>
       <header className="top">
-        <h1>agentWatch</h1>
+        <h1>
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#11675f" />
+            <path d="M4 16Q16 0 28 16Q16 32 4 16Z" fill="none" stroke="white" strokeWidth="2" />
+            <circle cx="16" cy="16" r="4" fill="#adf4d0" />
+          </svg>
+          agentWatch
+        </h1>
         <div className="top-actions">{header}</div>
       </header>
       <main>{children}</main>
@@ -86,7 +125,7 @@ function Shell({ header, children }: { header?: ReactNode; children: ReactNode }
 }
 
 const TABS: { state: PullRequestState; label: string }[] = [
-  { state: "open", label: "Waiting for review" },
+  { state: "open", label: "Open" },
   { state: "merged", label: "Merged" },
 ];
 
@@ -106,52 +145,92 @@ function PullRequests({ repo, baseBranch }: { repo: string; baseBranch: string }
     };
   }, [repo, state]);
 
+  const [selected, select] = useState<number | null>(null);
+  const [query, search] = useState("");
+  const items = list.kind === "loaded" ? list.value : [];
+  const visible = items.filter((pr) =>
+    `#${pr.number} ${pr.title} ${pr.author}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const active = items.find((pr) => pr.number === selected);
   return (
-    <section aria-labelledby="pr-heading">
-      <div className="list-heading">
-        <h2 id="pr-heading">
-          PRs into <code>{baseBranch}</code>
-        </h2>
-        <div role="tablist" aria-label="Which PRs">
+    <div className={active ? "workspace reading" : "workspace"}>
+      <aside aria-label="Pull requests">
+        <div className="list-heading">
+          <h2>Pull requests</h2>
+          <code>→ {baseBranch}</code>
+        </div>
+        <div role="group" aria-label="PR status" className="tabs">
           {TABS.map((tab) => (
             <button
               key={tab.state}
-              type="button"
-              role="tab"
-              aria-selected={state === tab.state}
-              onClick={() => setState(tab.state)}
+              aria-pressed={state === tab.state}
+              onClick={() => {
+                if (state !== tab.state) {
+                  setState(tab.state);
+                  select(null);
+                  search("");
+                  setList({ kind: "loading" });
+                }
+              }}
             >
               {tab.label}
             </button>
           ))}
         </div>
-      </div>
-      {list.kind === "loading" && <p className="muted">Loading PRs…</p>}
-      {list.kind === "failed" && <p role="alert" className="error">{list.message}</p>}
-      {list.kind === "loaded" && list.value.length === 0 && (
-        <p className="muted">{state === "open" ? "No PRs are waiting for review." : "No merged PRs yet."}</p>
-      )}
-      {list.kind === "loaded" && list.value.length > 0 && (
+        <input
+          type="search"
+          aria-label="Search pull requests"
+          placeholder="Search title, number or author"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        {list.kind === "loading" && <p role="status">Loading PRs…</p>}
+        {list.kind === "failed" && (
+          <p role="alert" className="error">
+            {list.message}
+          </p>
+        )}
+        {list.kind === "loaded" && !visible.length && (
+          <p className="muted">{query ? "No matches." : "No pull requests here."}</p>
+        )}
         <ul className="prs">
-          {list.value.map((pr) => (
-            <li key={pr.number} className="pr">
-              <div className="pr-main">
-                <span className="pr-number">#{pr.number}</span>
-                <span className="pr-title">{pr.title}</span>
-              </div>
-              <div className="pr-meta">
-                <span>{pr.author}</span>
-                <span>{pr.mergedAt ? `merged ${when(pr.mergedAt)}` : `updated ${when(pr.updatedAt)}`}</span>
-                <span className="badge">Not yet explained</span>
-                <a href={pr.url} target="_blank" rel="noreferrer">
-                  Open on GitHub <span aria-hidden="true">↗</span>
-                </a>
-              </div>
+          {visible.map((pr) => (
+            <li key={pr.number}>
+              <button className="pr" aria-current={active === pr} onClick={() => select(pr.number)}>
+                <span className="meta">
+                  <b>#{pr.number}</b> · {pr.author}
+                </span>
+                <strong>{pr.title}</strong>
+                <span className="meta">Not yet explained</span>
+              </button>
             </li>
           ))}
         </ul>
+      </aside>
+      {active ? (
+        <article key={active.number}>
+          <button className="mobile-back" onClick={() => select(null)}>
+            ← Pull requests
+          </button>
+          <div className="list-heading">
+            <span className="meta">
+              #{active.number} · {active.author} · {active.mergedAt ? "Merged" : "Updated"}{" "}
+              {when(active.mergedAt ?? active.updatedAt)}
+            </span>
+            <a href={active.url} target="_blank" rel="noreferrer">
+              Open on GitHub ↗
+            </a>
+          </div>
+          <h2>{active.title}</h2>
+          <Reader repo={repo} pr={active} />
+        </article>
+      ) : (
+        <div className="empty">
+          <h2>Choose a pull request</h2>
+          <p>Read what changed, explore Risks and inspect the code behind each claim.</p>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -220,7 +299,11 @@ function Settings({
           Watch repo
         </button>
       </form>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -261,7 +344,11 @@ function WatchedRepoRow({ watched, onChange }: { watched: WatchedRepo; onChange:
       <button type="button" className="quiet danger" onClick={() => void run(() => api.unwatch(watched.repo))}>
         Stop watching
       </button>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
