@@ -539,3 +539,24 @@ dialog::backdrop {
   z-index: 2;
   pointer-events: none;
 }
+.stale {
+  color: #955013;
+}
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: end;
+  margin: 1rem 0;
+}
+.difference p {
+  padding: 0.55rem;
+  margin: 0.25rem 0;
+  border-radius: 4px;
+}
+.difference .added {
+  background: #e5f5ec;
+}
+.difference .removed {
+  background: #fff1ec;
+}

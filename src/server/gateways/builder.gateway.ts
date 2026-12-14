@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import type { CodebaseMap } from "../../shared/codebase-map.js";
 import type { Revision, Risk } from "../../shared/explanation.js";
 import type { PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
@@ -13,6 +14,8 @@ export interface BuildInput {
   changedFiles: PullRequestFile[];
   revisionNumber: number;
   previousRevision: Revision | null;
+  map?: CodebaseMap;
+  newCommits: string[];
   worktreePath: string;
   signal: AbortSignal;
 }

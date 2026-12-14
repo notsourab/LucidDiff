@@ -1,6 +1,6 @@
 import recording from "../fixtures/github/recorded-prs.json" with { type: "json" };
 import type { GitHubError, GitHubRepository, PullRequest, PullRequestDetail, PullRequestFile } from "../../src/server/domain/github.js";
-import type { GitHubGateway, PullRequestQuery } from "../../src/server/gateways/github.gateway.js";
+import type { CommitComparison, GitHubGateway, PullRequestQuery } from "../../src/server/gateways/github.gateway.js";
 import { err, ok, type Result } from "../../src/server/lib/result.js";
 
 export interface RecordedRepository extends GitHubRepository {
@@ -70,6 +70,11 @@ export class FakeGitHub implements GitHubGateway {
     if (this.outage) return err({ kind: "unavailable", message: this.outage });
     const files = this.find(repositoryId)?.details?.[pullRequest.number]?.changedFiles[commit];
     return files ? ok(files) : err({ kind: "not-found" });
+  }
+
+  async compareCommits(_repositoryId: string, _before: string, _after: string): Promise<Result<CommitComparison, GitHubError>> {
+    if (this.outage) return err({ kind: "unavailable", message: this.outage });
+    return ok({ descendant: false, files: [], commits: [] });
   }
 
   async getFileAtCommit(repositoryId: string, path: string, commit: string): Promise<Result<string, GitHubError>> {

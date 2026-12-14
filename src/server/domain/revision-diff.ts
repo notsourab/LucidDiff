@@ -1,0 +1,70 @@
+import type { Claim, CodeReference, Revision } from "../../shared/explanation.js";
+
+interface Item {
+  id: string;
+  section: string;
+  text: string;
+  references: CodeReference[];
+}
+
+export interface RevisionDifference {
+  from: number;
+  to: number;
+  added: Item[];
+  removed: Item[];
+  changed: { before: Item; after: Item }[];
+}
+
+export function compareRevisions(before: Revision, after: Revision): RevisionDifference {
+  const left = items(before);
+  const right = items(after);
+  const difference: RevisionDifference = { from: before.number, to: after.number, added: [], removed: [], changed: [] };
+  for (const [key, item] of left) {
+    const next = right.get(key);
+    if (!next) difference.removed.push(item);
+    else if (item.text !== next.text || !sameReferences(item.references, next.references)) {
+      difference.changed.push({ before: item, after: next });
+    }
+  }
+  for (const [key, item] of right) {
+    if (!left.has(key)) difference.added.push(item);
+  }
+  return difference;
+}
+
+function items(revision: Revision): Map<string, Item> {
+  const sections = new Map<string, Item>();
+  const add = (id: string, section: string, text: string, references: CodeReference[] = []) => {
+    sections.set(JSON.stringify([section, id]), { id, section, text, references });
+  };
+  const claims = (section: string, entries: Claim[]) => {
+    for (const { id, text, references } of entries) add(id, section, text, references);
+  };
+  const issue = revision.issue;
+  add("source", "Issue", issue.source === "issue" ? `${issue.title}\n${issue.body}\n${issue.url}`
+    : `From PR description\n${issue.title}\n${issue.body}`);
+  add("asked", "Asked", revision.asked);
+  claims("Delivered", revision.delivered);
+  claims("Out of scope", revision.outOfScope);
+  claims("Uncertainty", revision.uncertainty);
+  for (const risk of revision.risks) {
+    add(risk.id, "Risks", `${risk.severity}${risk.challenged ? " · Challenged" : ""}\n${risk.text}`, risk.references);
+  }
+  for (const [index, block] of revision.blocks.entries()) {
+    add(`${block.kind}-${index}`, "Blocks", `${block.title}\n${block.question}`);
+    claims("Block claims", block.claims);
+  }
+  const { count, links } = revision.unappliedSuggestions;
+  add("suggestions", "Unapplied suggestions", [String(count), ...links].join("\n"));
+  for (const { id, question, options, answer, explanation } of revision.quiz) {
+    add(id, "Quiz", [question, ...options, `Answer: ${options[answer]}`, explanation.text].join("\n"), explanation.references);
+  }
+  return sections;
+}
+
+function sameReferences(left: CodeReference[], right: CodeReference[]): boolean {
+  const key = ({ file, commit, startLine, endLine }: CodeReference) => JSON.stringify([file, commit, startLine, endLine]);
+  const old = left.map(key).sort();
+  const next = right.map(key).sort();
+  return old.length === next.length && old.every((reference, index) => reference === next[index]);
+}

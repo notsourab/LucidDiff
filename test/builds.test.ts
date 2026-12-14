@@ -18,6 +18,9 @@ const FILE = "search.ts";
 const BEFORE = "export const pageSize = 10;\n";
 const AFTER = "export const pageSize = 25;\n";
 const PATCH = "@@ -1 +1 @@\n-export const pageSize = 10;\n+export const pageSize = 25;";
+const FILTER_FILE = "filter.ts";
+const FILTER_CONTENT = "export const defaultCohort = 'active';\n";
+const FILTER_PATCH = "@@ -0,0 +1 @@\n+export const defaultCohort = 'active';";
 const exec = promisify(execFile);
 const directories: string[] = [];
 
@@ -159,6 +162,77 @@ it("drops refuted high-severity Risks and marks only surviving high-severity Ris
   ]);
 });
 
+it("uses the last Checked Revision and only the new commits, then compares numbered Revisions", async () => {
+  const { app, github, headSha, nextSha } = await setup({
+    async build(input) {
+      const revision = cannedRevision(input);
+      if (input.revisionNumber === 2) {
+        if (input.previousRevision?.number !== 1 || input.newCommits.join() !== input.pullRequest.headSha
+          || input.changedFiles.length !== 1 || input.changedFiles[0]?.path !== FILTER_FILE) {
+          throw new Error("An incremental Build must receive only the new commits and files.");
+        }
+        revision.delivered[0] = {
+          ...input.previousRevision.delivered[0]!,
+          text: "Search still returns 25 results per page with the default cohort.",
+        };
+      } else if (input.previousRevision || input.newCommits.length) {
+        throw new Error("A full Build must analyze the complete PR with a fresh procedure.");
+      }
+      if (input.revisionNumber >= 2) {
+        revision.delivered.push({
+          id: "default-cohort",
+          text: "Search selects the active cohort by default.",
+          references: [{ file: FILTER_FILE, commit: input.pullRequest.headSha, startLine: 1, endLine: 1 }],
+        });
+      }
+      return revision;
+    },
+  }, true);
+
+  await buildRevision(app, headSha, 1);
+  expect((await app.get(`${REPO}/pull-requests`)).body.pullRequests).toEqual(expect.arrayContaining([
+    expect.objectContaining({ number: 101, explanation: { state: "explained", revision: 1, commit: headSha, newerCommits: false } }),
+  ]));
+  github.advance();
+  expect((await app.get(`${REPO}/pull-requests`)).body.pullRequests).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      number: 101, explanation: { state: "not-yet-explained", revision: 1, commit: headSha, newerCommits: true },
+    }),
+  ]));
+  expect((await app.get(`${PR}/explanation`)).body).toMatchObject({ revision: 1, newerCommits: true });
+  const incremental = await app.get(`${PR}/build-estimate`);
+  const full = await app.get(`${PR}/build-estimate?full=true`);
+  expect(incremental.body).toMatchObject({ headSha: nextSha, mode: "incremental", changedFiles: 1, skip: false });
+  expect(full.body).toMatchObject({ headSha: nextSha, mode: "full", changedFiles: 2, skip: false });
+  expect(incremental.body.estimatedTokens).toBeLessThan(full.body.estimatedTokens);
+
+  await buildRevision(app, nextSha!, 2);
+  expect((await app.get(`${PR}/explanation`)).body).toMatchObject({
+    revision: 2, newerCommits: false, explanation: { revisions: [{ number: 1 }, { number: 2 }] },
+  });
+  expect((await app.get(`${PR}/explanation?revision=1`)).body).toMatchObject({ revision: 1, newerCommits: true });
+  expect(await app.get(`${PR}/revision-diff?from=1&to=2`)).toMatchObject({
+    status: 200,
+    body: {
+      from: 1, to: 2,
+      added: [{ id: "default-cohort", section: "Delivered" }],
+      changed: expect.arrayContaining([{ before: expect.objectContaining({ id: "page-size" }), after: expect.objectContaining({ id: "page-size" }) }]),
+    },
+  });
+  expect((await app.get(`${PR}/revision-diff?from=2&to=12`)).status).toBe(404);
+  await buildRevision(app, nextSha!, 3, true);
+  expect((await app.get(`${PR}/explanation`)).body).toMatchObject({
+    revision: 3, explanation: { revisions: [{ number: 1 }, { number: 2 }, { number: 3, commit: nextSha }] },
+  });
+});
+
+async function buildRevision(app: TestAgentWatch, headSha: string, revision: number, fullRebuild = false) {
+  const start = await app.post(`${PR}/build`, { headSha, fullRebuild });
+  expect(start.status).toBe(202);
+  await vi.waitFor(async () => expect((await app.get(`${PR}/build/${start.body.id}`)).body)
+    .toMatchObject({ state: "complete", revision }));
+}
+
 function cannedRevision(input: BuildInput): Revision {
   const { revisionNumber, pullRequest } = input;
   const references = [{ file: FILE, commit: pullRequest.headSha, startLine: 1, endLine: 1 }];
@@ -184,40 +258,58 @@ function cannedRevision(input: BuildInput): Revision {
 }
 
 class BuildGitHub extends FakeGitHub {
-  constructor(baseSha: string, headSha: string) {
+  constructor(baseSha: string, private readonly firstSha: string, private readonly nextSha?: string) {
     const repositories = FakeGitHub.recorded();
     const pr = repositories[0]!.pullRequests.find(({ number }) => number === 101)!;
-    Object.assign(pr, { headSha, baseSha, headBranch: "page-size", description: "Show more results per page." });
+    Object.assign(pr, { headSha: firstSha, baseSha, headBranch: "page-size", description: "Show more results per page." });
     super(repositories);
     this.pr = pr as PullRequestDetail;
   }
 
   readonly pr: PullRequestDetail;
 
+  advance() {
+    if (!this.nextSha) throw new Error("The fixture does not have a second commit.");
+    this.pr.headSha = this.nextSha;
+  }
+
   override async getPullRequest(repository: string, number: number) {
-    return repository === "acme/pathways" && number === 101 ? ok(this.pr) : err({ kind: "not-found" as const });
+    return repository === "acme/pathways" && number === 101 ? ok({ ...this.pr }) : err({ kind: "not-found" as const });
   }
 
   override async getPullRequestCommits() {
-    return ok([this.pr.headSha]);
+    return ok(this.pr.headSha === this.firstSha ? [this.firstSha] : [this.firstSha, this.pr.headSha]);
   }
 
-  override async getChangedFiles() {
-    return ok([{ path: FILE, patch: PATCH }]);
+  override async getChangedFiles(_repository: string, _pr: PullRequestDetail, commit: string) {
+    const files = [{ path: FILE, patch: PATCH }];
+    if (commit === this.nextSha) files.push({ path: FILTER_FILE, patch: FILTER_PATCH });
+    return ok(files);
+  }
+
+  override async compareCommits(_repository: string, before: string, after: string) {
+    if (before === this.firstSha && after === this.nextSha) {
+      return ok({ descendant: true, files: [{ path: FILTER_FILE, patch: FILTER_PATCH }], commits: [after] });
+    }
+    return ok({ descendant: false, files: [], commits: [] });
   }
 
   override async getFileAtCommit(_repository: string, path: string, commit: string) {
-    return path === FILE && [this.pr.baseSha, this.pr.headSha].includes(commit)
-      ? ok(commit === this.pr.baseSha ? BEFORE : AFTER)
-      : err({ kind: "not-found" as const });
+    if (path === FILE && [this.pr.baseSha, this.firstSha, this.nextSha].includes(commit)) {
+      return ok(commit === this.pr.baseSha ? BEFORE : AFTER);
+    }
+    if (path === FILTER_FILE && commit === this.nextSha) return ok(FILTER_CONTENT);
+    return err({ kind: "not-found" as const });
   }
 }
 
-async function setup(builder: BuilderGateway): Promise<{
+async function setup(builder: BuilderGateway, addCommit = false): Promise<{
   app: TestAgentWatch;
   clone: string;
   headSha: string;
   baseSha: string;
+  nextSha: string | undefined;
+  github: BuildGitHub;
 }> {
   const clone = await mkdtemp(join(tmpdir(), "agentwatch-git-fixture-"));
   directories.push(clone);
@@ -232,16 +324,24 @@ async function setup(builder: BuilderGateway): Promise<{
   await writeFile(join(clone, FILE), AFTER);
   await git(clone, "commit", "-am", "Increase search page size");
   const headSha = await git(clone, "rev-parse", "HEAD");
+  let nextSha: string | undefined;
+  if (addCommit) {
+    await writeFile(join(clone, FILTER_FILE), FILTER_CONTENT);
+    await git(clone, "add", FILTER_FILE);
+    await git(clone, "commit", "-m", "Default to active learners");
+    nextSha = await git(clone, "rev-parse", "HEAD");
+  }
   await git(clone, "switch", "qa");
   await writeFile(join(clone, FILE), "local uncommitted work\n");
 
-  const app = await startAgentWatch({ github: new BuildGitHub(baseSha, headSha), builder });
+  const github = new BuildGitHub(baseSha, headSha, nextSha);
+  const app = await startAgentWatch({ github, builder });
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   expect((await app.put(BUILDER_SETTINGS, {
     command: ["fake-builder", "--read-only"],
     clonePaths: { "acme/pathways": clone },
   })).status).toBe(200);
-  return { app, clone, headSha, baseSha };
+  return { app, clone, headSha, baseSha, nextSha, github };
 }
 
 async function git(cwd: string, ...args: string[]): Promise<string> {

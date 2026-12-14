@@ -34,9 +34,9 @@ export function registerBuildRoutes(
       }
       return { status: 200, body: value };
     })
-    .on("GET", `${PR}/build-estimate`, buildRoute(async (repo, number) => ({
+    .on("GET", `${PR}/build-estimate`, buildRoute(async (repo, number, request) => ({
       status: 200,
-      body: await builds.estimate(repo, number),
+      body: await builds.estimate(repo, number, request.query.get("full") === "true"),
     })))
     .on("POST", `${PR}/build`, buildRoute(async (repo, number, request) => {
       const supplied = await request.json();
@@ -44,7 +44,9 @@ export function registerBuildRoutes(
       if (!isCommit(headSha)) {
         throw new ApiError(400, "invalid-build-head", "Provide the headSha from a Build estimate.");
       }
-      const progress = await builds.start(repo, number, headSha);
+      const full = supplied && typeof supplied === "object" && "fullRebuild" in supplied ? supplied.fullRebuild : false;
+      if (typeof full !== "boolean") throw new ApiError(400, "invalid-full-rebuild", "fullRebuild must be a boolean.");
+      const progress = await builds.start(repo, number, headSha, full);
       return { status: progress.state === "skipped" ? 200 : 202, body: progress };
     }))
     .on("GET", `${PR}/build/:id`, buildRoute(async (repo, number, request) => {

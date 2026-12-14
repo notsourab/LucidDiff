@@ -1,3 +1,4 @@
+import { History } from "./History.tsx";
 import { Quiz } from "./Quiz.tsx";
 import { Build } from "./Build.tsx";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -11,12 +12,20 @@ import type {
 } from "../shared/explanation.ts";
 import { call, repoPath, type PullRequest } from "./api.ts";
 
-type Reading = { check?: RevisionCheck | null; explanation: ExplanationFile | null; coverage: Coverage | null };
+type Reading = {
+  pullRequest: { headSha: string };
+  checks: (RevisionCheck & { revision: number })[];
+  newerCommits?: boolean;
+  check?: RevisionCheck | null;
+  explanation: ExplanationFile | null;
+  coverage: Coverage | null;
+};
 const Verdicts = createContext<RevisionCheck["claims"]>([]);
 const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
 
-export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
+export function Reader({ repo, pr, onBuilt }: { repo: string; pr: PullRequest; onBuilt: () => void }) {
   const path = `/api/watched-repos/${repoPath(repo)}/pull-requests/${pr.number}`;
+  const [selected, select] = useState<number>();
   const [generation, reload] = useState(0);
   const [data, read] = useState<Reading>();
   const [error, fail] = useState("");
@@ -31,7 +40,9 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
       current = false;
     };
   }, [path, generation]);
-  const revision = data?.explanation?.revisions.at(-1);
+  const revisions = data?.explanation?.revisions ?? [];
+  const revision = revisions.find((r) => r.number === selected) ?? revisions.at(-1);
+  const check = data?.checks.find((c) => c.revision === revision?.number);
   return (
     <>
       {data?.explanation && (
@@ -39,7 +50,14 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
           Save file ↓
         </a>
       )}
-      <Build path={path} reload={() => reload((n) => n + 1)} />
+      <Build
+        path={path}
+        reload={() => {
+          select(undefined);
+          reload((n) => n + 1);
+          onBuilt();
+        }}
+      />
       {error && (
         <p role="alert" className="error">
           {error}
@@ -60,7 +78,15 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
         </div>
       )}
       {data && !data.check && !revision && <p className="muted">Not yet explained</p>}
-      {revision && <RevisionView path={path} revision={revision} coverage={data?.coverage ?? null} />}
+      {revision && revisions.length > 1 && (
+        <History key={revisions.length} path={path} revisions={revisions} current={revision.number} select={select} />
+      )}
+      {revision && revision.commit !== (data?.pullRequest.headSha ?? pr.headSha) && (
+        <p className="stale">Newer commits since this Revision</p>
+      )}
+      {revision && (
+        <RevisionView key={revision.number} path={path} revision={revision} coverage={check?.coverage ?? null} />
+      )}
     </>
   );
 }

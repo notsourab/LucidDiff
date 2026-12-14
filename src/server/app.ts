@@ -46,9 +46,8 @@ const HOST = "127.0.0.1";
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const log = pino({ level: options.logLevel ?? "info" }, pino.destination(2));
   const watchedRepos = new WatchedReposService(new FileSettingsRepository(options.dataDir), options.github);
-  const pullRequests = new PullRequestsService(watchedRepos, options.github);
-
   const explanationFiles = new FileExplanationRepository(options.dataDir);
+  const pullRequests = new PullRequestsService(watchedRepos, options.github, explanationFiles);
   const builderSettings = new FileBuilderSettingsRepository(options.dataDir);
   const builder = options.builder ?? new CommandBuilderGateway();
   const maps = new CodebaseMaps(watchedRepos, options.mapGitHub ?? new GhCliMapGateway(),
@@ -58,7 +57,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     maps.checkComponentReferences(repository, pr.baseBranch, revision));
   const explanations = new ExplanationsService(watchedRepos, options.github, explanationFiles, check);
   const opened = new OpenedExplanationsService(options.github, explanations, explanationFiles);
-  const builds = new BuildsService(watchedRepos, options.github, explanationFiles, check, builderSettings, builder);
+  const builds = new BuildsService(watchedRepos, options.github, explanationFiles, check, builderSettings, builder,
+    (repo, branch, commit) => maps.snapshot(repo, branch, commit), opened);
   const routes = apiRoutes({ watchedRepos, pullRequests, explanations });
   registerBuildRoutes(routes, builds, builderSettings);
   registerExplanationFileRoutes(routes, explanations, opened);
