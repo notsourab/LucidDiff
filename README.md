@@ -68,3 +68,9 @@ The code is organised as:
 ## Licence
 
 MIT. See [`LICENSE`](LICENSE).
+
+### Reading cited code
+
+Expand a source reference to see the original line numbers and syntax highlighting. In JavaScript and TypeScript (including JSX and TSX), hover over or focus a symbol for inferred type information. Select a symbol to pin the result, then use **Definition** to jump to its declaration when available. Dismiss the result to resume hover previews.
+
+The browser loads a local TypeScript language server on first use. It sees only the cited excerpt and bundled standard types. Imports and declarations outside the excerpt can leave types unknown or inferred as `any`. Unknown languages and excerpts over 32,000 characters use plain text. The browser service uses TypeScript 5.9's JavaScript API, so build scripts explicitly invoke the project's TypeScript 7 compiler.

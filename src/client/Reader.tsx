@@ -2,7 +2,7 @@ import { ChangeDiagram } from "./ChangeDiagram.tsx";
 import { History } from "./History.tsx";
 import { Quiz } from "./Quiz.tsx";
 import { Build } from "./Build.tsx";
-import { createContext, useContext, useEffect, useState } from "react";
+import { lazy, Suspense, createContext, useContext, useEffect, useState } from "react";
 import type {
   Claim,
   CodeReference,
@@ -12,6 +12,8 @@ import type {
   RevisionCheck,
 } from "../shared/explanation.ts";
 import { call, repoPath, type PullRequest } from "./api.ts";
+
+const CodeView = lazy(() => import("./CodeView.tsx"));
 
 type Feature = Pick<PullRequest, "number" | "title" | "url">;
 type Reading = {
@@ -352,6 +354,10 @@ function Sources({ path, claim, expanded = false }: { path: string; claim: Claim
 }
 
 function Snippet({ path, source, expanded }: { path: string; source: CodeReference; expanded: boolean }) {
+  return <Citation key={JSON.stringify([path, source])} path={path} source={source} expanded={expanded} />;
+}
+
+function Citation({ path, source, expanded }: { path: string; source: CodeReference; expanded: boolean }) {
   const [open, toggle] = useState(expanded);
   const [code, show] = useState<string>();
   const [error, fail] = useState("");
@@ -379,7 +385,18 @@ function Snippet({ path, source, expanded }: { path: string; source: CodeReferen
         {source.file} · L{source.startLine}
         {source.endLine !== source.startLine && "–" + source.endLine} · {source.commit.slice(0, 7)}
       </summary>
-      {error ? <p className="error">{error}</p> : <pre>{code ?? "Reading code…"}</pre>}
+      {error ? (
+        <p className="error">{error}</p>
+      ) : (
+        open &&
+        (code === undefined ? (
+          <pre>Reading code…</pre>
+        ) : (
+          <Suspense fallback={<pre>{code}</pre>}>
+            <CodeView file={source.file} start={source.startLine} text={code} />
+          </Suspense>
+        ))
+      )}
     </details>
   );
 }
