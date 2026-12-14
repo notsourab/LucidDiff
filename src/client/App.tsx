@@ -1,6 +1,6 @@
 import { OpenFile } from "./OpenFile.tsx";
 import { CodebaseMapView } from "./CodebaseMapView.tsx";
-import { BuilderSettings } from "./Build.tsx";
+import { BuilderSettings, ReopenSession, type SessionRevision } from "./Build.tsx";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Reader } from "./Reader.tsx";
 import {
@@ -14,10 +14,12 @@ import {
 
 type Load<T> = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "loaded"; value: T };
 
+const demo = new URLSearchParams(location.search).has("demo");
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function App() {
   const [repos, setRepos] = useState<Load<WatchedRepos>>({ kind: "loading" });
+  const [session, reopen] = useState<SessionRevision | null>(null);
   const [importGeneration, imported] = useState(0);
   const [map, showMap] = useState(false);
   const [linked, link] = useState<number | null>(null);
@@ -77,7 +79,13 @@ export function App() {
               </select>
             </label>
           )}
-          <OpenFile onClose={() => imported((n) => n + 1)} />
+          <OpenFile
+            session={session}
+            onClose={(changed) => {
+              reopen(null);
+              if (changed) imported((n) => n + 1);
+            }}
+          />
           {current && (
             <button
               aria-pressed={map && !showSettings}
@@ -123,12 +131,14 @@ export function App() {
           }}
         />
       ) : (
-        <PullRequests
-          initial={linked}
-          key={current + ":" + importGeneration}
-          repo={current}
-          baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""}
-        />
+        <ReopenSession.Provider value={reopen}>
+          <PullRequests
+            initial={linked}
+            key={current + ":" + importGeneration}
+            repo={current}
+            baseBranch={watchedRepos.find((r) => r.repo === current)?.baseBranch ?? ""}
+          />
+        </ReopenSession.Provider>
       )}
     </Shell>
   );
@@ -144,7 +154,7 @@ function Shell({ header, children }: { header?: ReactNode; children: ReactNode }
             <path d="M4 16Q16 0 28 16Q16 32 4 16Z" fill="none" stroke="white" strokeWidth="2" />
             <circle cx="16" cy="16" r="4" fill="#adf4d0" />
           </svg>
-          agentWatch
+          agentWatch {demo && <span className="demo-badge">Offline demo</span>}
         </h1>
         <div className="top-actions">{header}</div>
       </header>
@@ -174,7 +184,7 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
     };
   }, [repo, state]);
 
-  const [selected, select] = useState<number | null>(initial);
+  const [selected, select] = useState<number | null>(initial ?? (demo && state === "open" ? 104 : null));
   const [query, search] = useState("");
   const items = list.kind === "loaded" ? list.value : [];
   const visible = items.filter((pr) =>
@@ -225,7 +235,14 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
         <ul className="prs">
           {visible.map((pr) => (
             <li key={pr.number}>
-              <button className="pr" aria-current={active === pr} onClick={() => select(pr.number)}>
+              <button
+                className="pr"
+                aria-current={active === pr}
+                onClick={() => {
+                  select(pr.number);
+                  window.scrollTo(0, 0);
+                }}
+              >
                 <span className="meta">
                   <b>#{pr.number}</b> · {pr.author}
                 </span>

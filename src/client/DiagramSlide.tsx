@@ -144,7 +144,9 @@ function SlideNode({
   selected: boolean;
   onSelect: DiagramSlideProps["onSelect"];
 }) {
-  const names = labelLines(node.name);
+  const value = phase === "map" ? undefined : node.values?.[phase];
+  const lines = labelLines(node.name);
+  const names = value ? [lines.length > 1 ? lines[0] + "…" : node.name, value] : lines;
   const mark = MARK_LABELS[node.change];
   const ghost = isGhost(node.change, phase);
   return (
@@ -153,10 +155,11 @@ function SlideNode({
       role="button"
       tabIndex={0}
       className="aw-slide__node"
+      data-phase={phase}
       data-mark={node.change}
       data-ghost={ghost}
       data-selected={selected}
-      aria-label={[node.name, TYPE_LABELS[node.kind], mark].filter(Boolean).join(", ")}
+      aria-label={[node.name, value, TYPE_LABELS[node.kind], mark].filter(Boolean).join(", ")}
       aria-pressed={selected}
       {...activation(node.id, onSelect)}
     >
@@ -310,8 +313,12 @@ function layout(slide: DiagramView) {
                 : 1;
       buckets[lane]!.push(node);
     }
+    const occupied = buckets.filter((bucket) => bucket.length).length;
+    let nextX = (WIDTH - NODE_WIDTH - (occupied - 1) * 300) / 2;
     buckets.forEach((bucket, index) => {
-      const x = MARGIN + 38 + index * 300;
+      if (!bucket.length) return;
+      const x = nextX;
+      nextX += 300;
       labels.push({ label: laneLabels[index]!, x, width: NODE_WIDTH });
       bucket.forEach((node, row) => positions.set(node.id, { x, y: 54 + row * (NODE_HEIGHT + ROW_GAP) }));
       rows = Math.max(rows, bucket.length);

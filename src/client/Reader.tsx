@@ -193,7 +193,8 @@ export function RevisionView({
           <strong>Coverage</strong>
           <progress value={coverage.ratio} max={1} aria-label="Coverage" />
           <span>
-            {coverage.coveredFiles.length} of {coverage.changedFiles.length} files
+            {coverage.coveredFiles.length} of {coverage.changedFiles.length}{" "}
+            {coverage.changedFiles.length === 1 ? "file" : "files"}
           </span>
           {!!missed?.length && (
             <details>
@@ -227,14 +228,18 @@ export function RevisionView({
                   {risk.text}
                 </summary>
                 {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
-                {risk.reviewLimit && <p><b>Review cannot establish</b> · {risk.reviewLimit}</p>}
+                {risk.reviewLimit && (
+                  <p>
+                    <b>Review cannot establish</b> · {risk.reviewLimit}
+                  </p>
+                )}
                 <Sources path={path} claim={risk} expanded />
               </details>
             )),
         )}
       </section>
       {r.blocks.map((block, i) => (
-        <section key={i}>
+        <section key={i} className="block">
           <h3>{labels[block.kind]}</h3>
           <strong>{block.title}</strong>
           {block.kind === "infrastructure" && (
@@ -250,7 +255,18 @@ export function RevisionView({
               )}
             </p>
           )}
-          {claims(block.claims)}
+          {diagrams.some((item) => item.blockIndex === i) && verdicts.every((c) => c.passed) ? (
+            <details className="block-evidence">
+              <summary>
+                {block.claims.length === 1
+                  ? "Read supporting claim"
+                  : `Read all ${block.claims.length} supporting claims`}
+              </summary>
+              {claims(block.claims)}
+            </details>
+          ) : (
+            claims(block.claims)
+          )}
           {diagrams
             .find((item) => item.blockIndex === i)
             ?.slides.map((diagram, index) => (
@@ -341,7 +357,8 @@ function Snippet({ path, source, expanded }: { path: string; source: CodeReferen
   return (
     <details className="source" open={open} onToggle={(e) => toggle(e.currentTarget.open)}>
       <summary>
-        {source.file} · L{source.startLine}–{source.endLine} · {source.commit.slice(0, 7)}
+        {source.file} · L{source.startLine}
+        {source.endLine !== source.startLine && "–" + source.endLine} · {source.commit.slice(0, 7)}
       </summary>
       {error ? <p className="error">{error}</p> : <pre>{code ?? "Reading code…"}</pre>}
     </details>

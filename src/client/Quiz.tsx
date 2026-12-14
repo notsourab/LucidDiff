@@ -1,11 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Claim, QuizQuestion } from "../shared/explanation.ts";
 
 export function Quiz({ items, evidence }: { items: QuizQuestion[]; evidence: (claim: Claim) => ReactNode }) {
+  const namespace = useId();
   const [answers, answer] = useState<Record<string, number>>({});
   return (
     <details className="quiz">
-      <summary>Quiz · {items.length} questions</summary>
+      <summary>
+        Quiz · {items.length} {items.length === 1 ? "question" : "questions"}
+      </summary>
       <p className="meta">Optional. Your answers stay on this page and disappear when you leave.</p>
       {items.map((item) => (
         <fieldset key={item.id}>
@@ -15,7 +18,7 @@ export function Quiz({ items, evidence }: { items: QuizQuestion[]; evidence: (cl
               <input
                 type="radio"
                 autoComplete="off"
-                name={item.id}
+                name={namespace + item.id}
                 checked={answers[item.id] === i}
                 onChange={() => answer({ ...answers, [item.id]: i })}
               />

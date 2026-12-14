@@ -35,6 +35,7 @@
 .aw-slide__node[data-mark="added"], .aw-slide__edge[data-mark="added"] { --part-stroke: #27775c; --part-fill: #ddf5e9; }
 .aw-slide__node[data-mark="removed"], .aw-slide__edge[data-mark="removed"] { --part-stroke: #a14c48; --part-fill: #fff1eb; }
 .aw-slide__node[data-mark="changed"], .aw-slide__edge[data-mark="changed"] { --part-stroke: #93601b; --part-fill: #fff6db; }
+.aw-slide__node[data-mark="changed"][data-phase="before"] { --part-fill: #fffef9; }
 .aw-slide__node[data-ghost="true"] .aw-slide__card { fill: #faf9f4; stroke-dasharray: 4 4; }
 .aw-slide__node[data-ghost="true"] .aw-slide__node-content { opacity: .48; }
 .aw-slide__edge[data-ghost="true"] .aw-slide__connector { opacity: .28; stroke-dasharray: 4 4; }

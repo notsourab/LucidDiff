@@ -48,7 +48,9 @@ export function createHttpServer({ routes, clientDir, log, port }: HttpServerOpt
       return send(response, errorReply(405, "method-not-allowed", "Method not allowed"));
     }
     try {
-      send(response, await match.handler({ params: match.params, query: url.searchParams, json: () => readJson(request) }));
+      send(response, await match.handler({
+        params: match.params, query: url.searchParams, json: (maxBytes) => readJson(request, maxBytes),
+      }));
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       send(response, errorReply(error.status, error.code, error.message));
@@ -65,14 +67,14 @@ function send(response: ServerResponse, reply: ApiReply): void {
   response.end(JSON.stringify(reply.body));
 }
 
-async function readJson(request: IncomingMessage): Promise<unknown> {
+async function readJson(request: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     // SAFETY: an IncomingMessage without setEncoding yields Buffers.
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new ApiError(413, "body-too-large", "Request body is too large");
+    if (size > maxBytes) throw new ApiError(413, "body-too-large", "Request body is too large");
     chunks.push(buffer);
   }
   const text = Buffer.concat(chunks).toString("utf8");

@@ -16,6 +16,7 @@ Express what the PR adds, changes or removes with changes. Use:
 - {"kind":"add-component","component":{"id":"<file#qualifiedName>","name":"<display name>","kind":"application-code",
   "parentId":"<component ID or null>","references":[<CodeReference in the PR>]}}
 - {"kind":"update-component","componentId":"<existing ID>","references":[<CodeReference in the PR>]}
+  Optionally include "values":{"before":"old value","after":"new value"} for a changed setting. Cite both states and use at most 22 characters each.
 - {"kind":"remove-component","componentId":"<existing ID>"}
 - {"kind":"add-relation","relation":{"sourceId":"<component ID>","targetId":"<component ID>","kind":"calls",
   "references":[<CodeReference in the PR>],"label":"<optional label>"}}

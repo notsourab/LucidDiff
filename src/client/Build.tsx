@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { call, type WatchedRepo } from "./api.ts";
 
-type Estimate = {
+export type SessionRevision = { importId: string; revision: number };
+export const ReopenSession = createContext<(item: SessionRevision) => void>(() => {});
+type Estimate = Partial<SessionRevision> & {
   mode: "full" | "incremental";
   fullRebuild: boolean;
   headSha: string;
@@ -10,7 +12,7 @@ type Estimate = {
   estimatedTokens: number;
   skip: boolean;
 };
-type Progress = { id: string; state: string; error?: string };
+type Progress = Partial<SessionRevision> & { id: string; state: string; error?: string };
 type Settings = {
   preset: "custom" | "claude-code" | "codex";
   model: string | null;
@@ -21,6 +23,11 @@ type Settings = {
 const route = "/api/settings/builder";
 
 export function Build({ path, reload }: { path: string; reload: () => void }) {
+  const reopen = useContext(ReopenSession);
+  function finished({ importId, revision }: Partial<SessionRevision>) {
+    if (importId && revision) reopen({ importId, revision });
+    else reload();
+  }
   const [estimate, setEstimate] = useState<Estimate>();
   const [status, update] = useState("");
   const [error, fail] = useState("");
@@ -42,7 +49,7 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
         const size = await call<Estimate>("GET", path + "/build-estimate" + (fullRebuild ? "?full=true" : ""));
         if (!size.skip) setEstimate({ ...size, fullRebuild });
         update(size.skip ? "Already explained at this commit." : "");
-        if (size.skip) reload();
+        if (size.skip) finished(size);
         return;
       }
       let progress = await call<Progress>("POST", path + "/build", {
@@ -53,7 +60,7 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
         if (progress.state === "failed") throw new Error(progress.error ?? "Build failed.");
         if (["complete", "skipped"].includes(progress.state)) {
           update(progress.state === "complete" ? "Build complete." : "Already explained at this commit.");
-          reload();
+          finished(progress);
           break;
         }
         update("Build · " + progress.state + "…");
@@ -86,8 +93,9 @@ export function Build({ path, reload }: { path: string; reload: () => void }) {
         <>
           <span>
             {estimate.mode === "incremental" ? "Incremental" : "Full"} Build · about{" "}
-            {estimate.estimatedTokens.toLocaleString()} tokens · {estimate.changedFiles} files · {estimate.changedLines}{" "}
-            changed lines
+            {estimate.estimatedTokens.toLocaleString()} tokens · {estimate.changedFiles}{" "}
+            {estimate.changedFiles === 1 ? "file" : "files"} · {estimate.changedLines} changed{" "}
+            {estimate.changedLines === 1 ? "line" : "lines"}
           </span>
           <button onClick={() => refresh(true)}>Start Build</button>
           <button onClick={() => setEstimate(undefined)}>Cancel</button>

@@ -14,8 +14,9 @@ code excerpts in the Revision.
 
 ## Find what was asked
 
-Follow the Issue links in the PR's description using your read-only tracker tools. If a linked Issue is accessible,
-record its title, body and URL with issue.source set to "issue". Otherwise use the PR title and description and
+Use the supplied linkedIssue snapshot when present. Otherwise try explicit links to other trackers in the PR's
+description using any available read-only tracker tools. If an Issue is accessible, record its title, body
+and URL with issue.source set to "issue". If you cannot reach an Issue, use the PR title and description and
 set issue.source to "pr-description". Compare what was asked with what the committed PR delivers. List each
 Out-of-scope change factually. Set mixedPurpose to true when the changes serve multiple unrelated purposes.
 

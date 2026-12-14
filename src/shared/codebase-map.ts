@@ -48,9 +48,11 @@ export interface CodebaseMapResponse {
   map: CodebaseMap | null;
 }
 
+interface ValueChange { before: string; after: string }
+
 export type MapChange =
   | { kind: "add-component"; component: MapComponent }
-  | { kind: "update-component"; componentId: string; references: CodeReference[]; openWikiUrl?: string }
+  | { kind: "update-component"; componentId: string; references: CodeReference[]; openWikiUrl?: string; values?: ValueChange }
   | { kind: "remove-component"; componentId: string }
   | { kind: "add-relation"; relation: MapRelation }
   | { kind: "remove-relation"; relation: Pick<MapRelation, "sourceId" | "targetId" | "kind"> };
@@ -71,6 +73,7 @@ export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
 export interface DiagramNode extends MapComponent {
   change: ChangeMark;
   claimIds: string[];
+  values?: ValueChange;
   afterReferences?: CodeReference[];
 }
 

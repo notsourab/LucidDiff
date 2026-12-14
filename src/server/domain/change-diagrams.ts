@@ -129,7 +129,9 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
     const oldPart = beforeParts.get(id);
     const newPart = afterParts.get(id);
     const changed = touched.has(id) || [...touched].some((changedId) => descendsFrom(changedId, id, parts));
+    const update = spec.changes.find((change) => change.kind === "update-component" && change.componentId === id);
     nodes.push({
+      ...(update?.kind === "update-component" && update.values ? { values: update.values } : {}),
       ...part,
       references: oldPart?.references ?? part.references,
       ...(oldPart && newPart && changed ? { afterReferences: newPart.references } : {}),

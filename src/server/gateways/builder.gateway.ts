@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import type { CodebaseMap } from "../../shared/codebase-map.js";
-import type { Revision, Risk } from "../../shared/explanation.js";
+import type { IssueSnapshot, Revision, Risk } from "../../shared/explanation.js";
 import type { PullRequestDetail, PullRequestFile } from "../domain/github.js";
 import { hasErrorCode } from "../lib/errors.js";
 import type { MapBuildInput } from "../services/codebase-maps.service.js";
@@ -10,6 +10,7 @@ export interface BuildInput {
   procedure: string;
   repository: string;
   pullRequest: PullRequestDetail;
+  linkedIssue?: Extract<IssueSnapshot, { source: "issue" }>;
   baseBranch: string;
   changedFiles: PullRequestFile[];
   revisionNumber: number;

@@ -21,9 +21,14 @@ export function registerExplanationFileRoutes(
       };
     })
     .on("POST", "/api/explanations/open", async (request) => {
-      const explanation = parseExplanation(await request.json());
+      // An exported file includes the complete Revision history and can exceed a typical command body.
+      const explanation = parseExplanation(await request.json(32 * 1024 * 1024));
       if (!explanation) return errorReply(400, "invalid-explanation", "Expected an agentWatch Explanation file");
       return { status: 200, body: await opened.open(explanation) };
+    })
+    .on("GET", "/api/explanations/open/:id", async (request) => {
+      const view = opened.get(request.params.id ?? "");
+      return view ? { status: 200, body: view } : serviceErrorReply({ kind: "explanation-not-found" });
     })
     .on("GET", "/api/explanations/open/:id/code", async (request) => {
       const reference = parseCodeReference({

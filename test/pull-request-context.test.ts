@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import type { GhResult } from "../src/server/gateways/gh-cli.gateway.js";
+import { GhCliGateway, type GhResult } from "../src/server/gateways/gh-cli.gateway.js";
 import { GhCliPullRequestContextGateway } from "../src/server/gateways/pull-request-context.gateway.js";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
 import { FakeGitHub } from "./support/fake-github.js";
@@ -118,5 +118,52 @@ describe("PR context", () => {
     expect(await app.get(`${pulls}/101/explanation`)).toMatchObject({
       status: 200, body: { mixedPurpose: true, unappliedSuggestions: { count: 2, links: [firstUrl, secondUrl] } },
     });
+  });
+});
+
+test("finds carried feature PRs beyond GitHub's 250-commit PR response", async () => {
+  const repository = "repos/acme/pathways";
+  const commits = Array.from({ length: 251 }, (_, index) => (index + 1).toString(16).padStart(40, "0"));
+  const head = commits.at(-1)!;
+  const merge = "f".repeat(40);
+  const prior = "e".repeat(40);
+  const pr = {
+    number: 103, title: "Promote QA", state: "closed", body: "", html_url: "https://github.com/acme/pathways/pull/103",
+    user: { login: "teammate" }, draft: false, base: { ref: "main", sha: merge }, head: { ref: "qa", sha: head },
+    updated_at: "2026-12-06T18:45:00Z", merged_at: "2026-12-06T18:45:00Z", merge_commit_sha: merge, commits: 251,
+  };
+  function pages(refs: string[]) {
+    return [refs.slice(0, 100), refs.slice(100, 200), refs.slice(200)].map((page) => page.map((sha) => ({ sha })));
+  }
+  const gh = new GhCliGateway(async (args) => {
+    const endpoint = args.at(-1);
+    if (args[0] === "repo") {
+      return ghReply({ nameWithOwner: "acme/pathways", url: "https://github.com/acme/pathways", defaultBranchRef: { name: "main" } });
+    }
+    if (endpoint === `${repository}/pulls/103`) return ghReply(pr);
+    if (endpoint === `${repository}/pulls/103/commits?per_page=100`) return ghReply(pages(commits.slice(0, 250)));
+    if (endpoint === `${repository}/compare/${merge}...${head}?per_page=100`) {
+      return ghReply([{ status: "behind", total_commits: 0, commits: [] }]);
+    }
+    if (endpoint === `${repository}/commits/${merge}`) return ghReply({ parents: [{ sha: prior }, { sha: head }] });
+    if (endpoint === `${repository}/compare/${prior}...${head}?per_page=100`) {
+      return ghReply(pages(commits).map((page) => ({ status: "ahead", total_commits: 251, commits: page })));
+    }
+    throw new Error(`Unexpected gh read: ${args.join(" ")}`);
+  });
+  const context = new GhCliPullRequestContextGateway(async (args) => {
+    if (!args.some((arg) => arg.startsWith("query=") && arg.includes("mergeCommit"))) {
+      throw new Error(`Unexpected gh context read: ${args.join(" ")}`);
+    }
+    return ghReply([{ data: { repository: { pullRequests: { nodes: [{
+      number: 95, title: "Feature near end of promotion", url: "https://github.com/acme/pathways/pull/95",
+      mergeCommit: { oid: head },
+    }] } } } }]);
+  });
+  const app = await startAgentWatch({ github: gh, pullRequestContext: context });
+  await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+
+  expect(await app.get(`${pulls}/103/explanation`)).toMatchObject({
+    status: 200, body: { promotion: { pullRequests: [{ number: 95 }] } },
   });
 });

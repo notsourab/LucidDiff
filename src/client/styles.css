@@ -560,3 +560,85 @@ dialog::backdrop {
 .difference .removed {
   background: #fff1ec;
 }
+.aw-map {
+  max-width: 1120px;
+  margin: auto;
+  padding: clamp(1.2rem, 4vw, 3.5rem);
+}
+.aw-map h2 {
+  font-size: 1.85rem;
+  letter-spacing: -0.04em;
+}
+.aw-map .muted {
+  margin: 0.4rem 0;
+}
+.aw-map__detail {
+  background: white;
+  overflow-wrap: anywhere;
+}
+.aw-map__toolbar .aw-map__build {
+  background: var(--accent);
+  color: white;
+}
+.aw-diagram {
+  min-width: 0;
+}
+.aw-slide {
+  min-width: 0;
+}
+@media (min-width: 761px) {
+  aside {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+    align-self: start;
+    min-height: calc(100vh - 65px);
+  }
+  .workspace {
+    background: linear-gradient(to right, #f4f6f3 0 max(290px, 28%), transparent max(290px, 28%));
+  }
+}
+.demo-badge {
+  background: #e6f2ed;
+  color: #126158;
+  font-weight: 600;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
+  padding: 0.26rem 0.55rem;
+  border-radius: 6px;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.block .aw-diagram {
+  border: 0;
+  padding-bottom: 0.65rem;
+}
+.block-evidence {
+  order: 1;
+  margin: 0.65rem 0;
+}
+#settings-heading {
+  font-size: 1.7rem;
+}
+@media (max-width: 760px) {
+  .top-actions {
+    flex-basis: 100%;
+  }
+  .top-actions button {
+    font-size: 0.85rem;
+    padding: 0.35rem 0.55rem;
+  }
+  .repo-switcher {
+    flex-basis: 100%;
+  }
+  .repo-switcher select {
+    max-width: 100%;
+  }
+  dialog article {
+    padding: 0.4rem;
+  }
+}

@@ -102,9 +102,16 @@ export function parseMapChange(value: unknown): MapChange | undefined {
     case "update-component": {
       const source = references(change.references);
       const { componentId, openWikiUrl } = change;
-      if (!onlyKeys(change, ["kind", "componentId", "references", "openWikiUrl"])
+      let values;
+      if (change.values !== undefined) {
+        const pair = record(change.values);
+        if (!pair || !onlyKeys(pair, ["before", "after"]) || !isText(pair.before) || !isText(pair.after)
+          || pair.before.length > 22 || pair.after.length > 22) return undefined;
+        values = { before: pair.before, after: pair.after };
+      }
+      if (!onlyKeys(change, ["kind", "componentId", "references", "openWikiUrl", "values"])
         || !isText(componentId) || !source || (openWikiUrl !== undefined && !webUrl(openWikiUrl))) return undefined;
-      return { kind: "update-component", componentId, references: source, ...(openWikiUrl && { openWikiUrl }) };
+      return { kind: "update-component", componentId, references: source, ...(values && { values }), ...(openWikiUrl && { openWikiUrl }) };
     }
     case "remove-component":
       return isText(change.componentId) && onlyKeys(change, ["kind", "componentId"]) ? { kind: "remove-component", componentId: change.componentId } : undefined;

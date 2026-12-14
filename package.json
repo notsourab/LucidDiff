@@ -16,7 +16,8 @@
     "start": "node dist/server/cli.js",
     "dev:client": "vite",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "demo": "npm run build && tsc -p tsconfig.test.json --noEmit false --outDir dist/demo && node dist/demo/test/demo.js"
   },
   "dependencies": {
     "pino": "^10.4.0",

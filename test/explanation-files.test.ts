@@ -55,6 +55,23 @@ describe("Opening and saving Explanation files", () => {
     expect(await app.get(`${path}/explanation/file`)).toEqual({ status: 200, body: sample });
   });
 
+  test("can reopen a downloaded history larger than a typical command body", async () => {
+    const source = await startAgentWatch();
+    await source.post("/api/watched-repos", { repo: "acme/pathways" });
+    const document = structuredClone(sample);
+    const revision = document.revisions[0]!;
+    revision.issue.body = "Detailed requirements. ".repeat(50_000);
+    expect(await source.post(openPath, document)).toMatchObject({ status: 200, body: { check: { passed: true } } });
+
+    const downloaded = await fetch(source.url + path + "/explanation/file");
+    const file = await downloaded.text();
+    expect(file.length).toBeGreaterThan(1_000_000);
+    const recipient = await startAgentWatch();
+    const reopened = await recipient.post(openPath, JSON.parse(file));
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.explanation).toEqual(document);
+  });
+
   test("keeps a successfully Checked but divergent imported history separate from the local file", async () => {
     const app = await startAgentWatch();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });
@@ -89,6 +106,34 @@ describe("Opening and saving Explanation files", () => {
       explanation: { schemaVersion: 1, revisions: [{ quiz: [], risks: [{ challenged: false }, { challenged: false }] }] },
       check: { passed: true }, outOfDate: true, warning: null,
     } });
+  });
+
+  test("opens the divergent session Revision when Refresh finds that it already explains the head", async () => {
+    const app = await startAgentWatch();
+    await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+    const previous = "a123456789012345678901234567890123456789";
+    const historical = structuredClone(sample);
+    const previousRevision = historical.revisions[0]!;
+    previousRevision.commit = previous;
+    for (const claim of [
+      ...previousRevision.delivered, ...previousRevision.uncertainty, ...previousRevision.risks,
+      ...previousRevision.blocks.flatMap(({ claims }) => claims),
+      ...previousRevision.quiz.map(({ explanation }) => explanation),
+    ]) {
+      for (const reference of claim.references) reference.commit = previous;
+    }
+    expect(await app.post(openPath, historical)).toMatchObject({ body: { check: { passed: true } } });
+    const opened = await app.post(openPath, sample);
+
+    const estimate = await app.get(`${path}/build-estimate`);
+    expect(estimate).toMatchObject({
+      status: 200, body: { skip: true, importId: opened.body.importId, revision: 1 },
+    });
+    expect(await app.post(`${path}/build`, { headSha: sample.revisions[0]!.commit })).toMatchObject({
+      status: 200, body: { state: "skipped", importId: opened.body.importId, revision: 1 },
+    });
+    expect(await app.get(`${openPath}/${opened.body.importId}`)).toEqual(opened);
+    expect(await app.get(`${path}/explanation/file`)).toEqual({ status: 200, body: historical });
   });
 
   test("opens an Explanation without GitHub access and withholds all code", async () => {
