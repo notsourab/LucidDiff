@@ -4,6 +4,7 @@ import { CommandBuilderGateway, type BuilderGateway } from "./gateways/builder.g
 import type { GitHubGateway } from "./gateways/github.gateway.js";
 import { mapBuildSession } from "./gateways/map-builder.gateway.js";
 import { GhCliMapGateway, type MapGitHubGateway } from "./gateways/map-github.gateway.js";
+import { GhCliPullRequestContextGateway, type PullRequestContextGateway } from "./gateways/pull-request-context.gateway.js";
 import { apiRoutes } from "./http/api.js";
 import { registerBuildRoutes } from "./http/build-routes.js";
 import { registerExplanationFileRoutes } from "./http/explanation-file-routes.js";
@@ -19,6 +20,7 @@ import { changesForMergedRevision } from "./services/map-merges.service.js";
 import { CodebaseMaps } from "./services/codebase-maps.service.js";
 import { ExplanationsService } from "./services/explanations.service.js";
 import { OpenedExplanationsService } from "./services/opened-explanations.service.js";
+import { PullRequestContext } from "./services/pull-request-context.service.js";
 import { PullRequestsService } from "./services/pull-requests.service.js";
 import { WatchedReposService } from "./services/watched-repos.service.js";
 
@@ -26,6 +28,7 @@ export interface ServerOptions {
   github: GitHubGateway;
   builder?: BuilderGateway;
   mapGitHub?: MapGitHubGateway;
+  pullRequestContext?: PullRequestContextGateway;
   /** Where settings and Explanation files are kept. */
   dataDir: string;
   /** 0 picks a free port. */
@@ -47,7 +50,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const log = pino({ level: options.logLevel ?? "info" }, pino.destination(2));
   const watchedRepos = new WatchedReposService(new FileSettingsRepository(options.dataDir), options.github);
   const explanationFiles = new FileExplanationRepository(options.dataDir);
-  const pullRequests = new PullRequestsService(watchedRepos, options.github, explanationFiles);
+  const context = new PullRequestContext(options.github, options.pullRequestContext ?? new GhCliPullRequestContextGateway());
+  const pullRequests = new PullRequestsService(watchedRepos, options.github, explanationFiles, context);
   const builderSettings = new FileBuilderSettingsRepository(options.dataDir);
   const builder = options.builder ?? new CommandBuilderGateway();
   const maps = new CodebaseMaps(watchedRepos, options.mapGitHub ?? new GhCliMapGateway(),
@@ -55,10 +59,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     (map, merge) => changesForMergedRevision(explanationFiles, map, merge));
   const check = new CheckService(options.github, (repository, pr, revision) =>
     maps.checkComponentReferences(repository, pr.baseBranch, revision));
-  const explanations = new ExplanationsService(watchedRepos, options.github, explanationFiles, check);
+  const explanations = new ExplanationsService(watchedRepos, options.github, explanationFiles, check, context);
   const opened = new OpenedExplanationsService(options.github, explanations, explanationFiles);
   const builds = new BuildsService(watchedRepos, options.github, explanationFiles, check, builderSettings, builder,
-    (repo, branch, commit) => maps.snapshot(repo, branch, commit), opened);
+    (repo, branch, commit) => maps.snapshot(repo, branch, commit), opened, context);
   const routes = apiRoutes({ watchedRepos, pullRequests, explanations });
   registerBuildRoutes(routes, builds, builderSettings);
   registerExplanationFileRoutes(routes, explanations, opened);

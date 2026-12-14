@@ -16,14 +16,14 @@ standard output. Never include secrets or code excerpts in the Revision.
 Follow the Issue links in the PR's description using your read-only tracker tools. If a linked Issue is accessible,
 record its title, body and URL with issue.source set to "issue". Otherwise use the PR title and description and
 set issue.source to "pr-description". Compare what was asked with what the committed PR delivers. List each
-Out-of-scope change factually.
+Out-of-scope change factually. Set mixedPurpose to true when the changes serve multiple unrelated purposes.
 
 ## Explain the committed changes
 
 Account for every changed file. Group claims by purpose and ground each one with references into the PR, each
 consisting of file, commit, startLine and endLine. A reference must identify changed lines at that commit.
 Call out specific uncertainty. Describe every Risk as a concrete consequence, with high, medium or low severity.
-Set challenged to false. Count and link Unapplied suggestions without explaining them.
+Set challenged to false. Return an empty Unapplied suggestions object with count 0 and links [].
 
 For application-code changes add an application-code Block. Explain the changed behavior, its callers and
 dependents, and places that usually change together but did not. Ask a concrete question that focuses the reader
@@ -39,7 +39,7 @@ kind of references as other claims.
 
 ## Return one JSON Revision
 
-Return a JSON object with number, commit, builder, issue, asked, delivered, outOfScope, uncertainty, risks, blocks,
+Return a JSON object with number, commit, builder, issue, asked, mixedPurpose, delivered, outOfScope, uncertainty, risks, blocks,
 unappliedSuggestions and quiz. Use the supplied number and PR head SHA. builder is {agent, model}. issue is
 {source, title, body, url} for a linked Issue, or {source, title, body} for a PR description. asked is a short string.
 delivered, outOfScope, and uncertainty are arrays of claims. A claim is {id, text, references} and each reference

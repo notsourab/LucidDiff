@@ -25,6 +25,7 @@ export interface PullRequestDetail extends PullRequest {
   description: string;
   baseSha: string;
   headBranch: string;
+  isCrossRepository?: boolean;
 }
 
 export interface PullRequestFile {

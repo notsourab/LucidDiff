@@ -231,7 +231,10 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
                 </span>
                 <strong>{pr.title}</strong>
                 <span className="meta">
-                  {pr.explanation.revision ? (
+                  {pr.mixedPurpose && <b className="stale">Mixed purpose · </b>}
+                  {pr.promotion ? (
+                    "Promotion"
+                  ) : pr.explanation.revision ? (
                     <>
                       Revision {pr.explanation.revision} · <code>{pr.explanation.commit?.slice(0, 7)}</code>
                       {pr.explanation.newerCommits && (

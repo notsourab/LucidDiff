@@ -72,6 +72,7 @@ export interface Revision {
   builder: { agent: string; model: string };
   issue: IssueSnapshot;
   asked: string;
+  mixedPurpose?: boolean;
   delivered: Claim[];
   outOfScope: Claim[];
   uncertainty: Claim[];

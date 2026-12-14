@@ -60,7 +60,7 @@ interface RestPullRequest {
   state: "open" | "closed";
   draft: boolean;
   base: { ref: string; sha: string };
-  head: { ref: string; sha: string };
+  head: { ref: string; sha: string; repo?: { full_name: string } | null };
   updated_at: string;
   merged_at: string | null;
   body: string | null;
@@ -119,6 +119,8 @@ export class GhCliGateway implements GitHubGateway {
       baseSha: pr.base.sha,
       headSha: pr.head.sha,
       headBranch: pr.head.ref,
+      ...(pr.head.repo !== undefined ? { isCrossRepository: pr.head.repo === null
+        || pr.head.repo.full_name.toLowerCase() !== repositoryId.toLowerCase() } : {}),
       updatedAt: pr.updated_at,
       mergedAt: pr.merged_at,
       description: pr.body ?? "",

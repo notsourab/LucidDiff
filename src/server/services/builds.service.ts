@@ -14,6 +14,7 @@ import type { BuilderSettings, FileBuilderSettingsRepository } from "../reposito
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
 import type { CheckService } from "./check.service.js";
 import type { OpenedExplanationsService } from "./opened-explanations.service.js";
+import { isPromotion, type PullRequestContext } from "./pull-request-context.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 type BuildState = "preparing" | "building" | "checking" | "challenging" | "complete" | "failed" | "skipped";
@@ -64,6 +65,7 @@ export class BuildsService {
     private readonly builder: BuilderGateway,
     private readonly mapSnapshot?: (repo: string, branch: string, commit: string) => Promise<CodebaseMap | null>,
     private readonly opened?: Pick<OpenedExplanationsService, "checkedAtHead">,
+    private readonly context?: Pick<PullRequestContext, "suggestions">,
   ) {}
 
   async estimate(repoId: string, pullRequestNumber: number, fullRebuild = false) {
@@ -141,6 +143,9 @@ export class BuildsService {
     if (!repo.ok) throw fromWatchedRepo(repo.error);
     const pullRequest = await this.github.getPullRequest(repo.value.id, number);
     if (!pullRequest.ok) throw fromGitHub(pullRequest.error);
+    if (isPromotion(pullRequest.value, repo.value.baseBranch)) {
+      throw new BuildRequestError("promotion-pr", "This promotion PR is explained by the feature PRs it carries.");
+    }
     return { repo: repo.value, pullRequest: pullRequest.value };
   }
 
@@ -230,6 +235,8 @@ export class BuildsService {
         return parsed;
       });
       signal.throwIfAborted();
+      const suggestions = await this.context?.suggestions(repo.id, pullRequest.number);
+      revision.unappliedSuggestions = suggestions?.ok ? suggestions.value : { count: 0, links: [] };
       const saved = await this.explanations.update<Pick<BuildProgress, "state" | "revision">>(repo.id, pullRequest.number, (current) => {
         const history = current?.revisions ?? [];
         const matches = this.existing(target, current, fullRebuild);
