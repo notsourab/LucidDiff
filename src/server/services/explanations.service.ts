@@ -1,20 +1,28 @@
-import type { CodeReference, Coverage, ExplanationFile, Revision } from "../../shared/explanation.js";
+import type { CodeReference, Coverage, ExplanationFile, RevisionCheck } from "../../shared/explanation.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
-import type { GitHubError, PullRequestDetail, PullRequestFile } from "../domain/github.js";
+import type { GitHubError, PullRequestDetail } from "../domain/github.js";
 import type { GitHubGateway } from "../gateways/github.gateway.js";
 import { err, ok, type Result } from "../lib/result.js";
 import type { FileExplanationRepository } from "../repositories/explanation.repository.js";
+import { CheckService } from "./check.service.js";
 import type { WatchedRepoError, WatchedRepos } from "./watched-repos.service.js";
 
 export type ExplanationError = WatchedRepoError
   | { kind: "pr-not-found" }
   | { kind: "code-not-found" }
+  | { kind: "explanation-pr-mismatch" }
   | { kind: "explanation-unreadable"; reason: string };
+
+export interface CheckedRevision extends RevisionCheck {
+  revision: number;
+}
 
 export interface ExplanationView {
   pullRequest: PullRequestDetail;
   explanation: ExplanationFile | null;
   coverage: Coverage | null;
+  check: CheckedRevision | null;
+  checks: CheckedRevision[];
 }
 
 export class ExplanationsService {
@@ -22,28 +30,76 @@ export class ExplanationsService {
     private readonly watchedRepos: Pick<WatchedRepos, "find">,
     private readonly github: GitHubGateway,
     private readonly files: Pick<FileExplanationRepository, "get">,
+    private readonly checker = new CheckService(github),
   ) {}
 
   async get(repo: string, number: number): Promise<Result<ExplanationView, ExplanationError>> {
     const loaded = await this.load(repo, number);
     if (!loaded.ok) return loaded;
     const { repository, pullRequest, explanation } = loaded.value;
-    const revision = explanation?.revisions.at(-1);
-    if (!revision) return ok({ pullRequest, explanation, coverage: null });
-    const changed = await this.github.getChangedFiles(repository, pullRequest, revision.commit);
-    if (!changed.ok) return err(githubError(changed.error, "pr-not-found"));
-    return ok({ pullRequest, explanation, coverage: coverage(revision, changed.value) });
+    const checked = await this.checkRevisions(repository, pullRequest, explanation);
+    if (!checked.ok) return checked;
+    const checks = checked.value;
+    const check = checks.at(-1) ?? null;
+    const passedRevisions = explanation?.revisions.filter((_, index) => checks[index]?.passed) ?? [];
+    return ok({
+      pullRequest,
+      explanation: explanation && passedRevisions.length ? { ...explanation, revisions: passedRevisions } : null,
+      coverage: checks.findLast((result) => result.passed)?.coverage ?? null,
+      check,
+      checks,
+    });
+  }
+
+  async check(
+    repo: string, number: number, explanation: ExplanationFile,
+  ): Promise<Result<{ passed: boolean; checks: CheckedRevision[] }, ExplanationError>> {
+    if (explanation.repository.toLowerCase() !== repo.toLowerCase() || explanation.pullRequest !== number) {
+      return err({ kind: "explanation-pr-mismatch" });
+    }
+    const found = await this.findPullRequest(repo, number);
+    if (!found.ok) return found;
+    const { repository, pullRequest } = found.value;
+    const checks = await this.checkRevisions(repository, pullRequest, explanation);
+    if (!checks.ok) return checks;
+    return ok({ passed: checks.value.every(({ passed }) => passed), checks: checks.value });
+  }
+
+  private async checkRevisions(
+    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile | null,
+  ): Promise<Result<CheckedRevision[], ExplanationError>> {
+    const checks: CheckedRevision[] = [];
+    for (const revision of explanation?.revisions ?? []) {
+      const check = await this.checker.check(repository, pullRequest, revision);
+      if (!check.ok) return err(githubError(check.error, "pr-not-found"));
+      checks.push({ ...check.value, revision: revision.number });
+    }
+    return ok(checks);
   }
 
   async code(repo: string, number: number, reference: CodeReference): Promise<Result<string, ExplanationError>> {
     const loaded = await this.load(repo, number);
     if (!loaded.ok) return loaded;
-    const { repository, explanation } = loaded.value;
-    const cited = explanation?.revisions.some((revision) => revisionClaims(revision).some((claim) =>
+    const { repository, pullRequest, explanation } = loaded.value;
+    const revisions = explanation?.revisions.filter((revision) => revisionClaims(revision).some((claim) =>
       claim.references.some((item) => item.commit === reference.commit && item.file === reference.file
         && item.startLine === reference.startLine && item.endLine === reference.endLine),
-    ));
-    if (!cited) return err({ kind: "code-not-found" });
+    )) ?? [];
+    if (revisions.length === 0) return err({ kind: "code-not-found" });
+    const commits = await this.github.getPullRequestCommits(repository, number);
+    if (!commits.ok) return err(githubError(commits.error, "pr-not-found"));
+    const position = commits.value.indexOf(reference.commit);
+    const revisionPositions = revisions.map((revision) => commits.value.indexOf(revision.commit));
+    if (position < 0 || !revisionPositions.some((revision) => position <= revision)) {
+      if (reference.commit !== pullRequest.baseSha) return err({ kind: "code-not-found" });
+      const revision = revisions.findLast(({ commit }) => commits.value.includes(commit));
+      if (!revision) return err({ kind: "code-not-found" });
+      const files = await this.github.getChangedFiles(repository, pullRequest, revision.commit);
+      if (!files.ok) return err(githubError(files.error, "code-not-found"));
+      if (!files.value.some((file) => file.path === reference.file || file.previousPath === reference.file)) {
+        return err({ kind: "code-not-found" });
+      }
+    }
 
     const fetched = await this.github.getFileAtCommit(repository, reference.file, reference.commit);
     if (!fetched.ok) return err(githubError(fetched.error, "code-not-found"));
@@ -55,17 +111,25 @@ export class ExplanationsService {
   private async load(repo: string, number: number): Promise<Result<{
     repository: string; pullRequest: PullRequestDetail; explanation: ExplanationFile | null;
   }, ExplanationError>> {
+    const found = await this.findPullRequest(repo, number);
+    if (!found.ok) return found;
+    const { repository } = found.value;
+    try {
+      const explanation = await this.files.get(repository, number);
+      return ok({ ...found.value, explanation });
+    } catch (error) {
+      return err({ kind: "explanation-unreadable", reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  private async findPullRequest(repo: string, number: number): Promise<Result<{
+    repository: string; pullRequest: PullRequestDetail;
+  }, ExplanationError>> {
     const watched = await this.watchedRepos.find(repo);
     if (!watched.ok) return watched;
     const repository = watched.value.id;
     const pr = await this.github.getPullRequest(repository, number);
-    if (!pr.ok) return err(githubError(pr.error, "pr-not-found"));
-    try {
-      const explanation = await this.files.get(repository, number);
-      return ok({ repository, pullRequest: pr.value, explanation });
-    } catch (error) {
-      return err({ kind: "explanation-unreadable", reason: error instanceof Error ? error.message : String(error) });
-    }
+    return pr.ok ? ok({ repository, pullRequest: pr.value }) : err(githubError(pr.error, "pr-not-found"));
   }
 }
 
@@ -73,11 +137,3 @@ function githubError(error: GitHubError, notFound: "pr-not-found" | "code-not-fo
   return error.kind === "not-found" ? { kind: notFound } : { kind: "github-unavailable", message: error.message };
 }
 
-function coverage(revision: Revision, files: PullRequestFile[]): Coverage {
-  const cited = new Set(revisionClaims(revision).flatMap((claim) => claim.references.map((reference) => reference.file)));
-  const changedFiles = files.map((file) => file.path);
-  const coveredFiles = files.filter((file) =>
-    cited.has(file.path) || (file.previousPath !== undefined && cited.has(file.previousPath)),
-  ).map((file) => file.path);
-  return { coveredFiles, changedFiles, ratio: changedFiles.length ? coveredFiles.length / changedFiles.length : 1 };
-}

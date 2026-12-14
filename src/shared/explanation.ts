@@ -90,3 +90,16 @@ export interface Coverage {
   changedFiles: string[];
   ratio: number;
 }
+
+export interface ClaimCheck {
+  id: string;
+  passed: boolean;
+  reasons: string[];
+}
+
+export interface RevisionCheck {
+  passed: boolean;
+  claims: ClaimCheck[];
+  coverage: Coverage;
+  problems: string[];
+}

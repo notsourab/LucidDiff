@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import type { Claim, CodeReference, ExplanationFile, Coverage, Revision } from "../shared/explanation.ts";
+import type {
+  Claim,
+  CodeReference,
+  ExplanationFile,
+  Coverage,
+  Revision,
+  RevisionCheck,
+} from "../shared/explanation.ts";
 import { call, repoPath, type PullRequest } from "./api.ts";
 
-type Reading = { explanation: ExplanationFile | null; coverage: Coverage | null };
+type Reading = { check?: RevisionCheck | null; explanation: ExplanationFile | null; coverage: Coverage | null };
 const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
 
 export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
@@ -28,7 +35,20 @@ export function Reader({ repo, pr }: { repo: string; pr: PullRequest }) {
         </p>
       )}
       {!error && !data && <p role="status">Opening Explanation…</p>}
-      {data && !revision && <p className="muted">Not yet explained</p>}
+      {data?.check && !data.check.passed && (
+        <div className="error" role="alert">
+          <strong>This Revision failed its Check.</strong>
+          <ul>
+            {[
+              ...data.check.problems,
+              ...data.check.claims.flatMap((claim) => claim.reasons.map((reason) => claim.id + " · " + reason)),
+            ].map((reason, i) => (
+              <li key={i}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data && !data.check && !revision && <p className="muted">Not yet explained</p>}
       {revision && <RevisionView path={path} revision={revision} coverage={data?.coverage ?? null} />}
     </>
   );

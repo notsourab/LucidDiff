@@ -1,4 +1,4 @@
-import { parseCodeReference, positiveInteger } from "../domain/explanation.js";
+import { parseCodeReference, parseExplanation, positiveInteger } from "../domain/explanation.js";
 import type { ExplanationError, ExplanationsService } from "../services/explanations.service.js";
 import { isBranchName, isRepositoryId, type WatchedRepo } from "../domain/watched-repo.js";
 import type { ListedPullRequest, PullRequests } from "../services/pull-requests.service.js";
@@ -67,6 +67,14 @@ export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServi
       const result = await explanations.get(repoParam(request), number);
       return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
     })
+    .on("POST", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation/check", async (request) => {
+      const number = Number(request.params.number);
+      if (!positiveInteger(number)) return invalidPullRequest();
+      const explanation = parseExplanation(await request.json());
+      if (!explanation) return errorReply(400, "invalid-explanation", "Expected an agentWatch Explanation file");
+      const result = await explanations.check(repoParam(request), number, explanation);
+      return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
+    })
     .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/code", async (request) => {
       const number = Number(request.params.number);
       if (!positiveInteger(number)) return invalidPullRequest();
@@ -125,6 +133,8 @@ function serviceErrorReply(error: ExplanationError): ApiReply {
   switch (error.kind) {
     case "pr-not-found":
       return errorReply(404, error.kind, "No such PR is visible to your GitHub login");
+    case "explanation-pr-mismatch":
+      return errorReply(422, error.kind, "This Explanation belongs to a different PR");
     case "code-not-found":
       return errorReply(404, error.kind, "The cited code is unavailable");
     case "explanation-unreadable":
