@@ -252,8 +252,8 @@ function explanation(input: BuildInput): Revision {
         relationId({ sourceId: QUERY, targetId: STORE, kind: "reads" }),
       ],
       changes: [
-        { kind: "update-component", componentId: ROUTE, references: [routeSource] },
-        { kind: "update-component", componentId: QUERY, references: [querySource] },
+        { kind: "update-component", componentId: ROUTE, values: { before: "Text only", after: "Text + optional cohort" }, references: [routeSource] },
+        { kind: "update-component", componentId: QUERY, values: { before: "Match name", after: "Name + cohort, if set" }, references: [querySource] },
         { kind: "add-component", component: { id: FILTER, name: "Cohort reader", kind: "application-code", parentId: API, references: [filterSource] } },
         { kind: "add-relation", relation: readCohort },
         { kind: "remove-relation", relation: oldSearchCall },

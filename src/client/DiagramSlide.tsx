@@ -78,7 +78,12 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
       ? 0
       : Math.max(0, Math.min((WIDTH - NODE_WIDTH) / 2, ...[...positions.values()].map((p) => p.x)) - 32);
   const width = WIDTH - 2 * left;
-  const nodes = new Map(slide.nodes.map((node) => [node.id, node]));
+  // Share coordinates, never the set of visible components or connections.
+  const nodes = new Map(slide.nodes.filter((node) => !isAbsent(node.change, phase)).map((node) => [node.id, node]));
+  const activeEdge =
+    focusEdge && nodes.has(focusEdge.sourceId) && nodes.has(focusEdge.targetId) && !isAbsent(focusEdge.change, phase)
+      ? focusEdge
+      : undefined;
   const phaseLabel = phase === "map" ? "Base branch" : phase === "before" ? "Before" : "After";
 
   return (
@@ -95,7 +100,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
       {slide.fileOverview ? (
         <div className="aw-files">
           {slide.nodes.map((node) => {
-            const ghost = isGhost(node.change, phase);
+            const ghost = isAbsent(node.change, phase);
             const path = phase === "before" ? (node.previousPath ?? node.name) : node.name;
             const stats = node.fileStats;
             return (
@@ -103,7 +108,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
                 type="button"
                 key={node.id}
                 aria-pressed={selectedId === node.id}
-                data-ghost={ghost}
+                disabled={ghost}
                 onClick={() => onSelect(node.id)}
               >
                 <strong>{path}</strong>
@@ -118,11 +123,17 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
             );
           })}
         </div>
+      ) : nodes.size === 0 ? (
+        <p className="aw-slide__empty">
+          {phase === "before"
+            ? "These components are introduced by this PR."
+            : "These components were removed by this PR."}
+        </p>
       ) : (
         <div className="aw-slide__viewport">
           <svg
             className="aw-slide__drawing"
-            data-focused={!!focusEdge}
+            data-focused={!!activeEdge}
             data-compact={compact}
             style={phase === "map" ? undefined : { maxWidth: width * (compact ? 0.94 : 1.18) }}
             viewBox={`${left} 0 ${width} ${height}`}
@@ -133,15 +144,18 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
                 <path d="M 0 0 L 8 4 L 0 8 z" fill="context-stroke" />
               </marker>
             </defs>
-            {labels.map(({ label, x, width }) => (
-              <g className="aw-slide__lane" key={label}>
-                <rect x={x - 8} y={12} width={width + 16} height={height - 24} rx="14" />
-                <text x={x + 9} y="37">
-                  {label}
-                </text>
-              </g>
-            ))}
+            {labels
+              .filter(({ x }) => [...nodes.keys()].some((id) => positions.get(id)?.x === x))
+              .map(({ label, x, width }) => (
+                <g className="aw-slide__lane" key={label}>
+                  <rect x={x - 8} y={12} width={width + 16} height={height - 24} rx="14" />
+                  <text x={x + 9} y="37">
+                    {label}
+                  </text>
+                </g>
+              ))}
             {slide.edges.map((edge, index) => {
+              if (isAbsent(edge.change, phase) || !nodes.has(edge.sourceId) || !nodes.has(edge.targetId)) return null;
               const from = positions.get(edge.sourceId);
               const to = positions.get(edge.targetId);
               if (!from || !to) return null;
@@ -159,14 +173,14 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
                   to={to}
                   arrowId={arrowId}
                   index={index}
-                  focused={focusEdge?.id === edge.id}
+                  focused={activeEdge?.id === edge.id}
                   selected={selectedId === edge.id}
                   onSelect={onSelect}
                   title={title}
                 />
               );
             })}
-            {slide.nodes.map((node) => {
+            {[...nodes.values()].map((node) => {
               const position = positions.get(node.id);
               return (
                 position && (
@@ -175,8 +189,8 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
                     node={node}
                     phase={phase}
                     position={position}
-                    target={focusEdge?.targetId === node.id}
-                    focused={focusEdge?.sourceId === node.id || focusEdge?.targetId === node.id}
+                    target={activeEdge?.targetId === node.id}
+                    focused={activeEdge?.sourceId === node.id || activeEdge?.targetId === node.id}
                     selected={selectedId === node.id}
                     onSelect={onSelect}
                   />
@@ -222,8 +236,7 @@ function SlideNode({
   const value = phase === "map" ? undefined : node.values?.[phase];
   const lines = labelLines(node.name);
   const names = value ? [lines.length > 1 ? lines[0] + "…" : node.name, value] : lines;
-  const mark = MARK_LABELS[node.change];
-  const ghost = isGhost(node.change, phase);
+  const mark = phase === "before" && node.change === "changed" ? "Original" : MARK_LABELS[node.change];
   return (
     <g
       transform={`translate(${position.x} ${position.y})`}
@@ -233,7 +246,6 @@ function SlideNode({
       data-phase={phase}
       data-target={target}
       data-mark={node.change}
-      data-ghost={ghost}
       data-focus={focused}
       data-selected={selected}
       aria-label={[node.name, value, TYPE_LABELS[node.kind], mark].filter(Boolean).join(", ")}
@@ -301,12 +313,14 @@ function SlideEdge({
     <g
       className="aw-slide__edge"
       data-mark={edge.change}
-      data-ghost={isGhost(edge.change, phase)}
+      data-phase={phase}
       data-focus={focused}
       data-selected={selected}
       role="button"
       tabIndex={0}
-      aria-label={[title, MARK_LABELS[edge.change]].filter(Boolean).join(", ")}
+      aria-label={[title, phase === "before" && edge.change === "changed" ? "Original" : MARK_LABELS[edge.change]]
+        .filter(Boolean)
+        .join(", ")}
       aria-pressed={selected}
       {...activation(edge.id, onSelect)}
     >
@@ -317,7 +331,7 @@ function SlideEdge({
   );
 }
 
-function isGhost(change: ChangeMark, phase: DiagramSlideProps["phase"]) {
+export function isAbsent(change: ChangeMark, phase: DiagramSlideProps["phase"]) {
   return (phase === "before" && change === "added") || (phase === "after" && change === "removed");
 }
 

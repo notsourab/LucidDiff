@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DiagramView, DiagramEdge } from "../shared/codebase-map.js";
 import type { CodeReference } from "../shared/explanation.js";
-import { DiagramSlide, edgeLabel } from "./DiagramSlide.js";
+import { DiagramSlide, edgeLabel, isAbsent } from "./DiagramSlide.js";
 
 interface ChangeDiagramProps {
   slides: DiagramView[];
@@ -64,7 +64,8 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
   const shownPhase = compare && selection ? selection.phase : phase;
   const node = diagram.nodes.find((n) => n.id === selected);
   const edge = diagram.edges.find((e) => e.id === selected);
-  const element = node ?? edge;
+  const picked = node ?? edge;
+  const element = picked && !isAbsent(picked.change, shownPhase) ? picked : undefined;
   const name = node?.name ?? (edge ? edgeLabel(edge, shownPhase) : undefined);
   const references =
     (shownPhase === "after" || element?.change === "added") && element?.change !== "removed" && element?.afterReferences
@@ -82,9 +83,13 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
     ? "Changed files"
     : { "application-code": "Architecture", infrastructure: "Deployment", "data-flow": "Data flow" }[diagram.kind];
   const caption = (p: Phase) => {
-    if (!action) return null;
-    if (action.change === "added" && p === "before") return "Added in this PR";
-    if (action.change === "removed" && p === "after") return "Removed in this PR";
+    if (!action) {
+      const changed = diagram.edges.find((edge) => edge.beforeLabel && edge.beforeLabel !== edge.label);
+      if (changed) return edgeLabel(changed, p);
+      const setting = diagram.nodes.find((node) => node.values && node.values.before !== node.values.after);
+      return setting?.values ? `${setting.name} · ${setting.values[p]}` : null;
+    }
+    if (isAbsent(action.change, p)) return p === "before" ? "This step did not exist" : "This step was removed";
     return edgeLabel(action, p);
   };
   const show = (p: Phase) => (

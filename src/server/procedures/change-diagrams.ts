@@ -16,7 +16,9 @@ Express what the PR adds, changes or removes with changes. Use:
 - {"kind":"add-component","component":{"id":"<file#qualifiedName>","name":"<display name>","kind":"application-code",
   "parentId":"<component ID or null>","references":[<CodeReference in the PR>]}}
 - {"kind":"update-component","componentId":"<existing ID>","references":[<CodeReference in the PR>]}
-  Optionally include "values":{"before":"old value","after":"new value"} for a changed setting. Cite both states and use at most 22 characters each.
+  Include "values":{"before":"old behavior","after":"new behavior"} when the same component changes behavior
+  or configuration. Use distinct concrete labels of at most 22 characters each. Ground each state in the Base
+  map and PR evidence. Omit values when the difference is unknown. Label changed relations with the new action.
 - {"kind":"remove-component","componentId":"<existing ID>"}
 - {"kind":"add-relation","relation":{"sourceId":"<component ID>","targetId":"<component ID>","kind":"calls",
   "references":[<CodeReference in the PR>],"label":"<optional label>"}}
