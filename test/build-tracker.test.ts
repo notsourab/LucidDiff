@@ -74,6 +74,19 @@ test("reload during start reconnects once by the reserved ID without posting ano
   }
 });
 
+test("shows the failure and stops reconnecting to the failed Build after reload", async () => {
+  const storage = tab();
+  const request = vi.fn()
+    .mockResolvedValueOnce({ headSha: "head" })
+    .mockResolvedValueOnce({ id: "job", state: "failed", error: "Invalid citation" });
+  const tracker = new BuildTracker(request, storage);
+  await tracker.run("/a", "refresh");
+  await tracker.run("/a", "start");
+  expect(tracker.get("/a")).toEqual({ kind: "failed", error: "Invalid citation" });
+  await new BuildTracker(request, storage).resume("/a");
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
 test("reload uses the server's returned ID and clears expired builds", async () => {
   const storage = tab();
   const request = vi.fn()

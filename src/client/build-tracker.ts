@@ -70,6 +70,7 @@ export class BuildTracker {
     this.remember(path, progress.id);
     while (progress.state !== "complete" && progress.state !== "skipped") {
       if (progress.state === "failed") {
+        this.remember(path);
         this.set(path, { kind: "failed", error: progress.error ?? "Build failed." });
         return;
       }

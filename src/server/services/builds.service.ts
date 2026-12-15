@@ -245,7 +245,11 @@ export class BuildsService {
         for (const risk of parsed.risks) risk.challenged = false;
         const checked = await this.check.check(repo.id, pullRequest, parsed);
         if (!checked.ok) throw fromGitHub(checked.error);
-        if (!checked.value.passed) throw new Error("The Revision failed its Check and was discarded.");
+        if (!checked.value.passed) {
+          const claim = checked.value.claims.find(item => !item.passed);
+          const reason = checked.value.problems[0] ?? (claim && `Claim ${claim.id} — ${claim.reasons[0]}`);
+          throw new Error("The Revision failed its Check and was discarded." + (reason ? " " + reason : ""));
+        }
         checkChangeBlocks(parsed, checked.value.coverage.changedFiles, pullRequest.description);
         await this.challenge(parsed, repo.id, pullRequest, worktreePath, settings, progress);
         return parsed;

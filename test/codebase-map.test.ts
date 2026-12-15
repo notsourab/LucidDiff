@@ -103,7 +103,9 @@ it("Checks a Revision's map component references and folds only the Checked merg
     async build(input) { return revision(input, valid ? SEARCH_ID : "missing.ts#missing"); },
   });
   expect((await app.post(MAP, {})).status).toBe(200);
-  expect(await buildRevision(app, head)).toMatchObject({ state: "failed", error: expect.stringContaining("failed its Check") });
+  expect(await buildRevision(app, head)).toMatchObject({
+    state: "failed", error: expect.stringContaining("a component absent from the Codebase map"),
+  });
   github.merge();
   expect(await app.get(MAP)).toMatchObject({ status: 200, body: { mergesBehind: 1, headCommit: head } });
 

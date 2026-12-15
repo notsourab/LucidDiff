@@ -243,7 +243,7 @@ it("discards a Revision when its PR evidence fails the Check", async () => {
   const start = await app.post(`${PR}/build`, { headSha });
   await vi.waitFor(async () => expect((await app.get(`${PR}/build/${start.body.id}`)).body).toMatchObject({
     state: "failed",
-    error: expect.stringContaining("failed its Check"),
+    error: expect.stringMatching(/failed its Check.*page-size.*Line range 3–3 exceeds search\.ts/),
   }));
   expect((await app.get(`${PR}/explanation`)).body.explanation).toBeNull();
 });
