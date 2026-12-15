@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
 import recorded from "./fixtures/gh/recordings.json" with { type: "json" };
 import { GhCliGateway, type GhResult } from "../src/server/gateways/gh-cli.gateway.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 afterEach(stopAll);
 
@@ -15,28 +15,28 @@ function recordedGh(args: string[]): Promise<GhResult> {
 
 describe("reading GitHub through the Teammate's gh login", () => {
   test("a Watched repo added without a Base branch uses GitHub's default branch", async () => {
-    const agentWatch = await startAgentWatch({ github: new GhCliGateway(recordedGh) });
+    const lucidDiff = await startLucidDiff({ github: new GhCliGateway(recordedGh) });
 
-    const response = await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
+    const response = await lucidDiff.post("/api/watched-repos", { repo: "notsourab/LucidDiff" });
 
     expect(response.body).toEqual({
-      repo: "notsourab/agentWatch",
-      url: "https://github.com/notsourab/agentWatch",
+      repo: "notsourab/LucidDiff",
+      url: "https://github.com/notsourab/LucidDiff",
       baseBranch: "main",
     });
   });
 
   test("a Watched repo's merged PRs are read from gh", async () => {
-    const agentWatch = await startAgentWatch({ github: new GhCliGateway(recordedGh) });
-    await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
+    const lucidDiff = await startLucidDiff({ github: new GhCliGateway(recordedGh) });
+    await lucidDiff.post("/api/watched-repos", { repo: "notsourab/LucidDiff" });
 
-    const response = await agentWatch.get("/api/watched-repos/notsourab/agentWatch/pull-requests?state=merged");
+    const response = await lucidDiff.get("/api/watched-repos/notsourab/LucidDiff/pull-requests?state=merged");
 
     expect(response.body.pullRequests).toEqual([
       {
         number: 18,
         title: "Add glossary, ADRs and pedagogy research behind the agentWatch spec",
-        url: "https://github.com/notsourab/agentWatch/pull/18",
+        url: "https://github.com/notsourab/LucidDiff/pull/18",
         author: "notsourab",
         headSha: "9651db5155e4fbb169753869afbc96d9f95ac400",
         updatedAt: "2026-12-07T19:12:24Z",
@@ -47,9 +47,9 @@ describe("reading GitHub through the Teammate's gh login", () => {
   });
 
   test("a repo gh can't resolve is reported as not found", async () => {
-    const agentWatch = await startAgentWatch({ github: new GhCliGateway(recordedGh) });
+    const lucidDiff = await startLucidDiff({ github: new GhCliGateway(recordedGh) });
 
-    const response = await agentWatch.post("/api/watched-repos", { repo: "acme-nonexistent-zz/nope" });
+    const response = await lucidDiff.post("/api/watched-repos", { repo: "acme-nonexistent-zz/nope" });
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe("repo-not-found");
@@ -57,9 +57,9 @@ describe("reading GitHub through the Teammate's gh login", () => {
 
   test("without gh installed, the Teammate is told to install it", async () => {
     const missingGh = () => Promise.resolve<GhResult>({ kind: "not-installed" });
-    const agentWatch = await startAgentWatch({ github: new GhCliGateway(missingGh) });
+    const lucidDiff = await startLucidDiff({ github: new GhCliGateway(missingGh) });
 
-    const response = await agentWatch.post("/api/watched-repos", { repo: "notsourab/agentWatch" });
+    const response = await lucidDiff.post("/api/watched-repos", { repo: "notsourab/LucidDiff" });
 
     expect(response.status).toBe(502);
     expect(response.body.error.message).toMatch(/install the GitHub CLI/i);
@@ -104,7 +104,7 @@ test("checks a PR snapshot using paginated changed paths, commit IDs and file co
     if (!reply) throw new Error(`Missing canned gh reply for ${args.join(" ")}`);
     return { kind: "exited", exitCode: 0, stdout: JSON.stringify(reply), stderr: "" };
   };
-  const app = await startAgentWatch({ github: new GhCliGateway(cli) });
+  const app = await startLucidDiff({ github: new GhCliGateway(cli) });
   await app.post("/api/watched-repos", { repo: "acme/pathways" });
   const path = "/api/watched-repos/acme/pathways/pull-requests/101/explanation/check";
 

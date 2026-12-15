@@ -46,7 +46,12 @@ export function registerBuildRoutes(
       }
       const full = supplied && typeof supplied === "object" && "fullRebuild" in supplied ? supplied.fullRebuild : false;
       if (typeof full !== "boolean") throw new ApiError(400, "invalid-full-rebuild", "fullRebuild must be a boolean.");
-      const progress = await builds.start(repo, number, headSha, full);
+      const buildId = supplied && typeof supplied === "object" && "buildId" in supplied ? supplied.buildId : undefined;
+      if (buildId !== undefined && (typeof buildId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(buildId))) {
+        throw new ApiError(400, "invalid-build-id", "Expected a random UUID for the Build.");
+      }
+      const progress = await builds.start(repo, number, headSha, full, buildId);
       return { status: progress.state === "skipped" ? 200 : 202, body: progress };
     }))
     .on("GET", `${PR}/build/:id`, buildRoute(async (repo, number, request) => {
@@ -86,5 +91,5 @@ function buildRoute(handle: (repo: string, number: number, request: ApiRequest) 
 }
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : "agentWatch could not access its builder settings.";
+  return error instanceof Error ? error.message : "LucidDiff could not access its builder settings.";
 }

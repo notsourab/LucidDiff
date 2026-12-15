@@ -1,4 +1,4 @@
-/** A repository a Teammate has pointed agentWatch at, with the Base branch its PRs merge into. */
+/** A repository a Teammate has pointed LucidDiff at, with the Base branch its PRs merge into. */
 export interface WatchedRepo {
   id: string;
   url: string;

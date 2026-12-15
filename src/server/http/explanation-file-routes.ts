@@ -24,7 +24,7 @@ export function registerExplanationFileRoutes(
     .on("POST", "/api/explanations/open", async (request) => {
       // An exported file includes the complete Revision history and can exceed a typical command body.
       const explanation = parseExplanation(await request.json(32 * 1024 * 1024));
-      if (!explanation) return errorReply(400, "invalid-explanation", "Expected an agentWatch Explanation file");
+      if (!explanation) return errorReply(400, "invalid-explanation", "Expected a LucidDiff Explanation file");
       return { status: 200, body: await opened.open(explanation) };
     })
     .on("GET", "/api/explanations/open/:id", async (request) => {

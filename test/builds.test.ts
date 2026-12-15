@@ -9,7 +9,7 @@ import type { BuildInput, BuilderGateway } from "../src/server/gateways/builder.
 import { err, ok } from "../src/server/lib/result.js";
 import type { IssueSnapshot, Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll, type TestAgentWatch } from "./support/harness.js";
+import { startLucidDiff, stopAll, type TestLucidDiff } from "./support/harness.js";
 
 const REPO = "/api/watched-repos/acme/pathways";
 const PR = `${REPO}/pull-requests/101`;
@@ -34,7 +34,7 @@ it.each([
   { preset: "claude-code", executable: "claude", agent: "Claude Code", challenge: "sonnet", model: "claude-fixture-model" },
   { preset: "codex", executable: "codex", agent: "Codex", challenge: "gpt-6-luna", model: "codex-fixture-model" },
 ])("runs the $agent preset and its configured Challenge through the installed executable", async (preset) => {
-  const directory = await mkdtemp(join(tmpdir(), "agentwatch-preset-fixture-"));
+  const directory = await mkdtemp(join(tmpdir(), "luciddiff-preset-fixture-"));
   directories.push(directory);
   const executable = join(directory, preset.executable);
   await writeFile(executable, `#!/usr/bin/env node
@@ -90,7 +90,7 @@ process.stdout.write(${JSON.stringify(preset.executable)} === "claude"
 });
 
 it("runs a custom Build and Challenge without forwarding credentials from the server environment", async () => {
-  const canaries = ["OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "AGENTWATCH_TEST_CREDENTIAL"];
+  const canaries = ["OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "LUCIDDIFF_TEST_CREDENTIAL"];
   for (const key of canaries) vi.stubEnv(key, "synthetic-credential-canary");
   const command = ["node", "-e", `
 const { readFileSync } = require("node:fs");
@@ -187,8 +187,10 @@ it("estimates before Refresh, reports its progress and saves a Checked Revision 
   expect(estimate.body.estimatedTokens).toBeGreaterThan(0);
   expect((await app.get(`${PR}/explanation`)).body.explanation).toBeNull();
 
-  const start = await app.post(`${PR}/build`, { headSha });
-  const path = `${PR}/build/${start.body.id}`;
+  const buildId = "50c0b3b6-1470-460c-b644-45f652c76e99";
+  expect((await app.post(`${PR}/build`, { headSha, buildId: "../bad" })).status).toBe(400);
+  const start = await app.post(`${PR}/build`, { headSha, buildId });
+  const path = `${PR}/build/${buildId}`;
   try {
     expect(start).toMatchObject({ status: 202, body: { headSha, state: "preparing" } });
     await vi.waitFor(async () => expect((await app.get(path)).body.state).toBe("building"));
@@ -202,7 +204,7 @@ it("estimates before Refresh, reports its progress and saves a Checked Revision 
   expect(await readFile(join(clone, FILE), "utf8")).toBe("local uncommitted work\n");
   expect(worktree).toBeDefined();
   await expect(lstat(worktree!)).rejects.toMatchObject({ code: "ENOENT" });
-  expect(await git(clone, "worktree", "list")).not.toContain("agentwatch-build-");
+  expect(await git(clone, "worktree", "list")).not.toContain("luciddiff-build-");
 
   const restarted = await app.restart();
   const shown = await restarted.get(`${PR}/explanation`);
@@ -360,7 +362,7 @@ it("uses the last Checked Revision and only the new commits, then compares numbe
   });
 });
 
-async function buildRevision(app: TestAgentWatch, headSha: string, revision: number, fullRebuild = false) {
+async function buildRevision(app: TestLucidDiff, headSha: string, revision: number, fullRebuild = false) {
   const start = await app.post(`${PR}/build`, { headSha, fullRebuild });
   expect(start.status).toBe(202);
   await vi.waitFor(async () => expect((await app.get(`${PR}/build/${start.body.id}`)).body)
@@ -445,18 +447,18 @@ class BuildGitHub extends FakeGitHub {
 }
 
 async function setup(builder?: BuilderGateway, addCommit = false): Promise<{
-  app: TestAgentWatch;
+  app: TestLucidDiff;
   clone: string;
   headSha: string;
   baseSha: string;
   nextSha: string | undefined;
   github: BuildGitHub;
 }> {
-  const clone = await mkdtemp(join(tmpdir(), "agentwatch-git-fixture-"));
+  const clone = await mkdtemp(join(tmpdir(), "luciddiff-git-fixture-"));
   directories.push(clone);
   await git(clone, "init", "-b", "qa");
   await git(clone, "config", "user.email", "tester@example.com");
-  await git(clone, "config", "user.name", "agentWatch tests");
+  await git(clone, "config", "user.name", "LucidDiff tests");
   await writeFile(join(clone, FILE), BEFORE);
   await git(clone, "add", FILE);
   await git(clone, "commit", "-m", "Initial search page size");
@@ -476,7 +478,7 @@ async function setup(builder?: BuilderGateway, addCommit = false): Promise<{
   await writeFile(join(clone, FILE), "local uncommitted work\n");
 
   const github = new BuildGitHub(baseSha, headSha, nextSha);
-  const app = await startAgentWatch({ github, ...(builder ? { builder } : {}) });
+  const app = await startLucidDiff({ github, ...(builder ? { builder } : {}) });
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   expect((await app.put(BUILDER_SETTINGS, {
     command: ["fake-builder", "--read-only"],

@@ -1,3 +1,4 @@
+import { CheckCache, fingerprint } from "../repositories/check-cache.js";
 import type { CodeReference, Coverage, ExplanationFile, Revision, RevisionCheck } from "../../shared/explanation.js";
 import { codeLines, revisionClaims, sameCodeReference } from "../domain/explanation.js";
 import type { GitHubError, PullRequestDetail } from "../domain/github.js";
@@ -41,7 +42,21 @@ export class ExplanationsService {
     private readonly files: Pick<FileExplanationRepository, "get">,
     private readonly checker: CheckService,
     private readonly context: Pick<PullRequestContext, "promotion" | "suggestions">,
+    private readonly cache: CheckCache,
   ) {}
+
+  async preview(repo: string, number: number) {
+    const watched = await this.watchedRepos.find(repo);
+    if (!watched.ok) return null;
+    const { id, baseBranch } = watched.value;
+    const explanation = await this.files.get(id, number).catch(() => null);
+    if (!explanation) return null;
+    const saved = await this.cache.preview(fingerprint([id, number]), fingerprint([baseBranch, explanation]));
+    if (!saved) return null;
+    const { checks, pullRequest, unappliedSuggestions } = saved;
+    const check = checks.at(-1);
+    return { explanation, checks, check, coverage: check?.coverage, pullRequest, unappliedSuggestions };
+  }
 
   async get(repo: string, number: number, revisionNumber?: number): Promise<Result<ExplanationView, ExplanationError>> {
     const loaded = await this.load(repo, number);
@@ -49,13 +64,15 @@ export class ExplanationsService {
     const { repository, pullRequest, explanation, watchedBase } = loaded.value;
     const promotion = await this.context.promotion(repository, pullRequest, watchedBase);
     if (!promotion.ok) return err(githubError(promotion.error, "pr-not-found"));
+    const key = fingerprint([repository, number]);
     if (promotion.value) {
+      await this.cache.savePreview(key, null);
       return ok({
         pullRequest, promotion: promotion.value, explanation: null, coverage: null,
         check: null, checks: [], revision: null, newerCommits: false,
       });
     }
-    const checked = await this.checkRevisions(repository, pullRequest, explanation);
+    const checked = await this.checkRevisions(repository, pullRequest, explanation, true);
     if (!checked.ok) return checked;
     const checks = checked.value;
     const passedRevisions = explanation?.revisions.filter((_, index) => checks[index]?.passed) ?? [];
@@ -64,6 +81,14 @@ export class ExplanationsService {
     if (revisionNumber !== undefined && !selected) return err({ kind: "revision-not-found" });
     const check = selected ? checks.find(({ revision }) => revision === selected.number) ?? null : checks.at(-1) ?? null;
     const suggestions = selected ? await this.context.suggestions(repository, number) : null;
+    if (revisionNumber === undefined) {
+      await this.cache.savePreview(key, explanation && selected && checks.every(check => check.passed) ? {
+        source: fingerprint([watchedBase, explanation]),
+        pullRequest: { headSha: pullRequest.headSha },
+        checks,
+        ...(suggestions?.ok ? { unappliedSuggestions: suggestions.value } : {}),
+      } : null);
+    }
     return ok({
       pullRequest,
       explanation: explanation && passedRevisions.length ? { ...explanation, revisions: passedRevisions } : null,
@@ -101,11 +126,13 @@ export class ExplanationsService {
   }
 
   async checkRevisions(
-    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile | null,
+    repository: string, pullRequest: PullRequestDetail, explanation: ExplanationFile | null, reuseChecks = false,
   ): Promise<Result<CheckedRevision[], ExplanationError>> {
+    let commits: ReturnType<GitHubGateway["getPullRequestCommits"]> | undefined;
+    const loadCommits = () => commits ??= this.github.getPullRequestCommits(repository, pullRequest.number);
     const checks: CheckedRevision[] = [];
     for (const revision of explanation?.revisions ?? []) {
-      const check = await this.checker.check(repository, pullRequest, revision);
+      const check = await this.checker.check(repository, pullRequest, revision, reuseChecks ? loadCommits : undefined);
       if (!check.ok) return err(githubError(check.error, "pr-not-found"));
       checks.push({ ...check.value, revision: revision.number });
     }

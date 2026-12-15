@@ -1,7 +1,7 @@
 import { ChangeDiagram } from "./ChangeDiagram.tsx";
 import { History } from "./History.tsx";
 import { Quiz } from "./Quiz.tsx";
-import { Build } from "./Build.tsx";
+import { Build, useBuild } from "./Build.tsx";
 import { lazy, Suspense, createContext, useContext, useEffect, useState } from "react";
 import type {
   Claim,
@@ -11,7 +11,7 @@ import type {
   Revision,
   RevisionCheck,
 } from "../shared/explanation.ts";
-import { call, repoPath, type PullRequest } from "./api.ts";
+import { ApiFailure, call, repoPath, type PullRequest } from "./api.ts";
 
 const CodeView = lazy(() => import("./CodeView.tsx"));
 
@@ -32,19 +32,38 @@ const labels = { "application-code": "Application code", infrastructure: "Infras
 
 export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullRequest, "number">; onBuilt: () => void }) {
   const path = `/api/watched-repos/${repoPath(repo)}/pull-requests/${pr.number}`;
+  const task = useBuild(path);
   const [feature, openFeature] = useState<Feature>();
   const [selected, select] = useState<number>();
   const [generation, reload] = useState(0);
   const [notice, setNotice] = useState("");
   const [data, read] = useState<Reading>();
   const [error, fail] = useState("");
+  const [cached, setCached] = useState(false);
   useEffect(() => {
     let current = true;
     fail("");
-    call<Reading>("GET", path + "/explanation").then(
-      (result) => current && read(result),
-      (e) => current && fail(e.message),
-    );
+    async function open() {
+      const url = path + "/explanation";
+      const preview = await call<Reading | null>("GET", url + "?cached=1").catch(() => null);
+      if (!current) return;
+      setCached(!!preview);
+      read(preview ?? undefined);
+      try {
+        const fresh = await call<Reading>("GET", url);
+        if (!current) return;
+        read(fresh);
+        setCached(false);
+      } catch (e) {
+        if (!current) return;
+        if (e instanceof ApiFailure && e.code !== "github-unavailable") {
+          read(undefined);
+          setCached(false);
+        }
+        fail(e instanceof Error ? e.message : "Could not refresh the PR.");
+      }
+    }
+    void open();
     return () => {
       current = false;
     };
@@ -99,7 +118,10 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
   );
   return (
     <>
-      {revision && revision.commit !== data?.pullRequest.headSha && (
+      {task?.kind === "busy" && revision && <p role="status">{task.status}</p>}
+      {task?.kind === "failed" && revision && <p role="alert" className="error">{task.error}</p>}
+      {!data && task && build}
+      {revision && !cached && revision.commit !== data?.pullRequest.headSha && (
         <p className="stale">Newer commits since this Revision</p>
       )}
       {revision && check?.passed && (
@@ -110,6 +132,11 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
           repo={repo}
           path={path}
         />
+      )}
+      {cached && (
+        <small className="muted" role="status">
+          {error ? "Showing the last verified copy." : "Refreshing PR details and review suggestions…"}
+        </small>
       )}
       {error && (
         <p role="alert" className="error">
@@ -145,7 +172,7 @@ export function Reader({ repo, pr, onBuilt }: { repo: string; pr: Pick<PullReque
       )}
       {data &&
         (revision ? (
-          <details className="reader-tools" open={!!notice || revision.commit !== data.pullRequest.headSha}>
+          <details className="reader-tools" open={!!task || !!notice || revision.commit !== data.pullRequest.headSha}>
             <summary>
               Revision {revision.number}{" "}
               <span>{revisions.length > 1 ? "History, build and export" : "Build and export"}</span>

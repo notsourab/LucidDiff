@@ -18,7 +18,7 @@ export interface CommitComparison {
 
 /**
  * Read-only access to GitHub with the Teammate's own login.
- * agentWatch never writes to GitHub.
+ * LucidDiff never writes to GitHub.
  */
 export interface GitHubGateway {
   getRepository(id: string): Promise<Result<GitHubRepository, GitHubError>>;

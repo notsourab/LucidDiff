@@ -64,6 +64,9 @@ export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServi
     .on("GET", "/api/watched-repos/:owner/:name/pull-requests/:number/explanation", async (request) => {
       const number = Number(request.params.number);
       if (!positiveInteger(number)) return invalidPullRequest();
+      if (request.query.get("cached") === "1") {
+        return { status: 200, body: await explanations.preview(repoParam(request), number) };
+      }
       const requested = request.query.get("revision");
       const revision = requested === null ? undefined : Number(requested);
       if (revision !== undefined && !positiveInteger(revision)) return invalidRevision();
@@ -83,7 +86,7 @@ export function apiRoutes({ watchedRepos, pullRequests, explanations }: ApiServi
       const number = Number(request.params.number);
       if (!positiveInteger(number)) return invalidPullRequest();
       const explanation = parseExplanation(await request.json(32 * 1024 * 1024));
-      if (!explanation) return errorReply(400, "invalid-explanation", "Expected an agentWatch Explanation file");
+      if (!explanation) return errorReply(400, "invalid-explanation", "Expected a LucidDiff Explanation file");
       const result = await explanations.check(repoParam(request), number, explanation);
       return result.ok ? { status: 200, body: result.value } : serviceErrorReply(result.error);
     })
@@ -167,8 +170,8 @@ export function serviceErrorReply(error: ExplanationError): ApiReply {
     case "github-unavailable":
       return errorReply(502, error.kind, error.message);
     case "settings-unreadable":
-      return errorReply(500, error.kind, `agentWatch can't read its settings at ${error.path}: ${error.reason}`);
+      return errorReply(500, error.kind, `LucidDiff can't read its settings at ${error.path}: ${error.reason}`);
     case "settings-unwritable":
-      return errorReply(500, error.kind, `agentWatch can't save its settings at ${error.path}: ${error.reason}`);
+      return errorReply(500, error.kind, `LucidDiff can't save its settings at ${error.path}: ${error.reason}`);
   }
 }

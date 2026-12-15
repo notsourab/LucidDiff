@@ -2,10 +2,10 @@
 
 **Superseded in part by [ADR 0004](0004-simple-animated-slides-no-whole-codebase-plot.md):** the Sigma.js Codebase map and its 60 fps target are dropped. The choice of our own animated SVG for Explanation diagrams still stands.
 
-agentWatch draws two different things, and each gets a different renderer.
+LucidDiff draws two different things, and each gets a different renderer.
 
 - **The Codebase map uses Sigma.js (WebGL).** It is the only one of the three renderers we measured that held 60 fps on a map at PathwaysAI's scale and at twice that scale.
-- **The diagrams in an Explanation use no graph library.** Each one is a classic software diagram form, drawn by agentWatch's own SVG components and animated from before to after. The forms are architecture, UML class, state, sequence, deployment, activity and decision table.
+- **The diagrams in an Explanation use no graph library.** Each one is a classic software diagram form, drawn by LucidDiff's own SVG components and animated from before to after. The forms are architecture, UML class, state, sequence, deployment, activity and decision table.
 
 A node-and-edge graph library would force every change into the same generic picture. A classic form answers one question a Reviewer asks, such as "what happens on one click, in order?" for a sequence diagram or "which inputs now give a different result?" for a decision table. The animation, not the static picture, is what makes the change easy to follow.
 

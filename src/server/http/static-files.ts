@@ -25,7 +25,7 @@ export async function serveClient(clientDir: string, pathname: string, response:
   if (!(await isFile(file))) file = join(root, "index.html");
   if (!(await isFile(file))) {
     response.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
-    response.end("The agentWatch browser app is not built. Run `npm run build`.\n");
+    response.end("The LucidDiff browser app is not built. Run `npm run build`.\n");
     return;
   }
   response.writeHead(200, {

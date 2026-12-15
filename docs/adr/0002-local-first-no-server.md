@@ -1,6 +1,6 @@
-# agentWatch is local-first: no server, built with the viewer's own logins
+# LucidDiff is local-first: no server, built with the viewer's own logins
 
-agentWatch runs entirely on the machine of the person using it. It reads GitHub with that person's own GitHub login, and every Build and Challenge runs in a fresh session of their own coding agent (Claude Code, Codex, Hermes or another that follows the published procedure) under their own subscription. There is no hosted server, no organisation-wide GitHub App and no shared credential. Whoever presses Refresh builds the Revision; it need not be the PR's author. We chose this so that anyone, including people on other teams outside Actual Reality, can try agentWatch with exactly the access they already have on their own computer and nothing more, and so that nobody has to run or pay for infrastructure.
+LucidDiff runs entirely on the machine of the person using it. It reads GitHub with that person's own GitHub login, and every Build and Challenge runs in a fresh session of their own coding agent (Claude Code, Codex, Hermes or another that follows the published procedure) under their own subscription. There is no hosted server, no organisation-wide GitHub App and no shared credential. Whoever presses Refresh builds the Revision; it need not be the PR's author. We chose this so that anyone, including people on other teams outside Actual Reality, can try LucidDiff with exactly the access they already have on their own computer and nothing more, and so that nobody has to run or pay for infrastructure.
 
 ## Considered Options
 
@@ -10,7 +10,7 @@ agentWatch runs entirely on the machine of the person using it. It reads GitHub 
 
 ## Consequences
 
-- agentWatch only ever invokes the unmodified agent CLI under the user's own login. It never reads, stores or forwards a subscription token.
-- Without a server, Revisions are not automatically shared, and two Teammates may see different Explanations of the same PR; we accept that. To share, a Teammate sends an Explanation file (for example over Slack), which the recipient opens in their own agentWatch.
+- LucidDiff only ever invokes the unmodified agent CLI under the user's own login. It never reads, stores or forwards a subscription token.
+- Without a server, Revisions are not automatically shared, and two Teammates may see different Explanations of the same PR; we accept that. To share, a Teammate sends an Explanation file (for example over Slack), which the recipient opens in their own LucidDiff.
 - Anthropic's docs say headless mode will in future default to requiring an API key. If that removes subscription login from headless runs, the Claude Code builder will need an interactive or API-key path.
 - An API-key builder remains possible later as just another builder.

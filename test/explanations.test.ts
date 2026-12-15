@@ -1,17 +1,17 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ExplanationFile } from "../src/shared/explanation.js";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const path = "/api/watched-repos/acme/pathways/pull-requests/101";
 
 afterEach(stopAll);
 
 async function startWithSample(document: unknown = sample, github = new FakeGitHub()) {
-  const app = await startAgentWatch({ github });
+  const app = await startLucidDiff({ github });
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   const directory = join(app.dataDir, "explanations", "acme", "pathways");
   await mkdir(directory, { recursive: true });
@@ -20,6 +20,76 @@ async function startWithSample(document: unknown = sample, github = new FakeGitH
 }
 
 describe("Reading a PR's Explanation", () => {
+  test("opens a matching verified copy offline without contacting GitHub", async () => {
+    const github = new FakeGitHub();
+    const app = await startWithSample(sample, github);
+    const url = `${path}/explanation?cached=1`;
+    expect((await app.get(url)).body).toBeNull();
+    const live = await app.get(`${path}/explanation`);
+    const restarted = await app.restart();
+    github.goOffline();
+    const lookup = vi.spyOn(github, "getPullRequest");
+    expect((await restarted.get(url)).body).toMatchObject({
+      explanation: sample, checks: live.body.checks, check: live.body.check,
+      pullRequest: { headSha: live.body.pullRequest.headSha },
+    });
+    expect(lookup).not.toHaveBeenCalled();
+    expect((await restarted.get(`${path}/explanation`)).status).toBe(502);
+    const edited = structuredClone(sample);
+    edited.revisions[0]!.delivered[0]!.text = "Unverified edit";
+    await writeFile(join(app.dataDir, "explanations/acme/pathways/101.json"), JSON.stringify(edited));
+    expect((await restarted.get(url)).body).toBeNull();
+  });
+
+  test("reuses verified revisions across restarts and checks only new or edited revisions", async () => {
+    const github = new FakeGitHub();
+    const files = vi.spyOn(github, "getChangedFiles");
+    const citations = vi.spyOn(github, "getFileAtCommit");
+    const app = await startWithSample(sample, github);
+    const first = await app.get(`${path}/explanation`);
+    expect(first.body.check.passed).toBe(true);
+    expect(files).toHaveBeenCalledTimes(1);
+    citations.mockClear();
+    const restarted = await app.restart();
+    expect((await restarted.get(`${path}/explanation`)).body.check).toEqual(first.body.check);
+    expect(files).toHaveBeenCalledTimes(1);
+    expect(citations).not.toHaveBeenCalled();
+
+    const document = structuredClone(sample);
+    const next = { ...structuredClone(document.revisions[0]!), number: 2 };
+    document.revisions.push(next);
+    const file = join(app.dataDir, "explanations/acme/pathways/101.json");
+    await writeFile(file, JSON.stringify(document));
+    expect((await restarted.get(`${path}/explanation`)).body.revision).toBe(2);
+    expect(files).toHaveBeenCalledTimes(2);
+    next.delivered[0]!.references[0]!.endLine = 99999;
+    await writeFile(file, JSON.stringify(document));
+    expect((await restarted.get(`${path}/explanation`)).body.revision).toBe(1);
+    expect(files).toHaveBeenCalledTimes(3);
+  });
+
+  test("keeps checks after an append but drops revisions removed by a force push", async () => {
+    const repositories = FakeGitHub.recorded();
+    const github = new FakeGitHub(repositories);
+    const pr = repositories[0]!.pullRequests.find(({ number }) => number === 101)!;
+    const detail = repositories[0]!.details![101]!;
+    const files = vi.spyOn(github, "getChangedFiles");
+    const app = await startWithSample(sample, github);
+    expect((await app.get(`${path}/explanation`)).body.revision).toBe(1);
+
+    pr.headSha = "d".repeat(40);
+    detail.commits.push(pr.headSha);
+    expect((await app.get(`${path}/explanation`)).body).toMatchObject({ revision: 1, newerCommits: true });
+    expect(files).toHaveBeenCalledTimes(1);
+
+    pr.headSha = "e".repeat(40);
+    detail.commits = [pr.headSha];
+    expect((await app.get(`${path}/explanation`)).body).toMatchObject({
+      revision: null, explanation: null, check: { passed: false },
+    });
+    expect((await app.get(`${path}/explanation?cached=1`)).body).toBeNull();
+  });
+
   test("opens the numbered Revision with its Issue, provenance, Risks, Blocks, suggestions and Quiz", async () => {
     const app = await startWithSample();
 
@@ -119,7 +189,7 @@ describe("Reading a PR's Explanation", () => {
   });
 
   test("shows PR metadata with an empty Explanation when no local file exists", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });
 
     expect(await app.get(`${path}/explanation`)).toMatchObject({

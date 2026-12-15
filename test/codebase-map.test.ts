@@ -12,7 +12,7 @@ import { parseDiagramSpec } from "../src/server/domain/codebase-map.js";
 import { relationId, type MapComponent, type MapMerge } from "../src/shared/codebase-map.js";
 import type { Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const REPO = "acme/pathways";
 const PATH = `/api/watched-repos/${REPO}`;
@@ -279,7 +279,7 @@ it("derives before–after application slides at app and service levels from a s
   expect((await app.get(`${PR}/explanation`)).body.check.diagrams[0].slides).toEqual(slides);
 });
 
-async function buildRevision(app: Awaited<ReturnType<typeof startAgentWatch>>, sha: string) {
+async function buildRevision(app: Awaited<ReturnType<typeof startLucidDiff>>, sha: string) {
   const started = await app.post(`${PR}/build`, { headSha: sha });
   expect(started.status).toBe(202);
   let progress;
@@ -373,11 +373,11 @@ class MapFixtureGitHub extends FakeGitHub implements MapGitHubGateway {
 }
 
 async function fixture(overrides: Partial<BuilderGateway>) {
-  const clone = await mkdtemp(join(tmpdir(), "agentwatch-map-fixture-"));
+  const clone = await mkdtemp(join(tmpdir(), "luciddiff-map-fixture-"));
   directories.push(clone);
   await git(clone, "init", "-b", "qa");
   await git(clone, "config", "user.email", "test@example.com");
-  await git(clone, "config", "user.name", "agentWatch tests");
+  await git(clone, "config", "user.name", "LucidDiff tests");
   await Promise.all(Object.entries(FILES).map(([file, contents]) => writeFile(join(clone, file), contents)));
   await git(clone, "add", ".");
   await git(clone, "commit", "-m", "Record Base branch");
@@ -391,7 +391,7 @@ async function fixture(overrides: Partial<BuilderGateway>) {
 
   const github = new MapFixtureGitHub(base, head);
   const builder: BuilderGateway = { async build() { throw new Error("No PR Build expected."); }, ...overrides };
-  const app = await startAgentWatch({ github, mapGitHub: github, builder });
+  const app = await startLucidDiff({ github, mapGitHub: github, builder });
   expect((await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" })).status).toBe(201);
   expect((await app.put("/api/settings/builder", { command: ["fake-builder"], clonePaths: { [REPO]: clone } })).status).toBe(200);
   return { app, github, clone, base, head };

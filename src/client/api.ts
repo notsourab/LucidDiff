@@ -1,4 +1,4 @@
-/** Client for the local agentWatch API. Shapes mirror src/server/http/api.ts. */
+/** Client for the local LucidDiff API. Shapes mirror src/server/http/api.ts. */
 
 export interface WatchedRepo {
   repo: string;

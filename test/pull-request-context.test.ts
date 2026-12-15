@@ -3,7 +3,7 @@ import { GhCliGateway, type GhResult } from "../src/server/gateways/gh-cli.gatew
 import { GhCliPullRequestContextGateway } from "../src/server/gateways/pull-request-context.gateway.js";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const pulls = "/api/watched-repos/acme/pathways/pull-requests";
 const promotionCommit = "4".repeat(40);
@@ -49,7 +49,7 @@ describe("PR context", () => {
       }
       throw new Error(`Unexpected gh read: ${args.join(" ")}`);
     });
-    const app = await startAgentWatch({ github: new FakeGitHub(repositories), pullRequestContext: gateway });
+    const app = await startLucidDiff({ github: new FakeGitHub(repositories), pullRequestContext: gateway });
     await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
 
     const list = await app.get(pulls);
@@ -103,7 +103,7 @@ describe("PR context", () => {
       }
       throw new Error(`Unexpected gh read: ${args.join(" ")}`);
     });
-    const app = await startAgentWatch({ pullRequestContext: gateway });
+    const app = await startLucidDiff({ pullRequestContext: gateway });
     await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
     const explanation = {
       ...sample, revisions: [{ ...sample.revisions[0], mixedPurpose: true }],
@@ -160,7 +160,7 @@ test("finds carried feature PRs beyond GitHub's 250-commit PR response", async (
       mergeCommit: { oid: head },
     }] } } } }]);
   });
-  const app = await startAgentWatch({ github: gh, pullRequestContext: context });
+  const app = await startLucidDiff({ github: gh, pullRequestContext: context });
   await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
 
   expect(await app.get(`${pulls}/103/explanation`)).toMatchObject({

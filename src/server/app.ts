@@ -1,3 +1,4 @@
+import { CheckCache } from "./repositories/check-cache.js";
 import type { AddressInfo } from "node:net";
 import { pino, type Level } from "pino";
 import { CommandBuilderGateway, type BuilderGateway } from "./gateways/builder.gateway.js";
@@ -57,9 +58,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const maps = new CodebaseMaps(watchedRepos, options.mapGitHub ?? new GhCliMapGateway(),
     new FileCodebaseMapRepository(options.dataDir), mapBuildSession(builder, builderSettings),
     (map, merge) => changesForMergedRevision(explanationFiles, map, merge));
+  const cache = new CheckCache(options.dataDir);
   const check = new CheckService(options.github, (repository, pr, revision) =>
-    maps.checkComponentReferences(repository, pr.baseBranch, revision));
-  const explanations = new ExplanationsService(watchedRepos, options.github, explanationFiles, check, context);
+    maps.checkComponentReferences(repository, pr.baseBranch, revision), cache);
+  const explanations = new ExplanationsService(watchedRepos, options.github, explanationFiles, check, context, cache);
   const opened = new OpenedExplanationsService(options.github, explanations, explanationFiles);
   const builds = new BuildsService(watchedRepos, options.github, explanationFiles, check, builderSettings, builder,
     (repo, branch, commit) => maps.snapshot(repo, branch, commit), opened, context);

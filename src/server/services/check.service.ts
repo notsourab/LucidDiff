@@ -1,3 +1,4 @@
+import { CheckCache, fingerprint } from "../repositories/check-cache.js";
 import type { Claim, ClaimCheck, CodeReference, Coverage, Revision, RevisionCheck } from "../../shared/explanation.js";
 import type { DiagramCheck } from "../domain/change-diagrams.js";
 import { codeLines, revisionClaims } from "../domain/explanation.js";
@@ -11,21 +12,45 @@ export class CheckService {
   constructor(
     private readonly github: GitHubGateway,
     private readonly architecture?: (repository: string, pullRequest: PullRequestDetail, revision: Revision) => Promise<DiagramCheck>,
+    private readonly cache?: CheckCache,
   ) {}
 
   async check(
     repository: string, pullRequest: PullRequestDetail, revision: Revision,
+    loadCommits?: () => ReturnType<GitHubGateway["getPullRequestCommits"]>,
   ): Promise<Result<RevisionCheck, GitHubError>> {
-    const listed = await this.github.getPullRequestCommits(repository, pullRequest.number);
-    if (!listed.ok) return listed;
-
-    const position = listed.value.indexOf(revision.commit);
-    const commits = new Set(listed.value.slice(0, position + 1));
     const architecture = await this.architecture?.(repository, pullRequest, revision);
+    // Only reader requests opt in. Builds and explicit verification always run fresh.
+    const cache = loadCommits ? this.cache : undefined;
+    const key = fingerprint([repository, pullRequest.number, revision.number]);
+    const inputs = fingerprint([pullRequest.baseBranch, pullRequest.baseSha, revision, architecture]);
+    const cached = await cache?.read(key, inputs);
+    const head = pullRequest.headSha;
+    if (cached?.head === head) return ok(cached.check);
+
+    const listed = await (loadCommits?.() ?? this.github.getPullRequestCommits(repository, pullRequest.number));
+    if (!listed.ok) return listed;
+    const position = listed.value.indexOf(revision.commit);
+    const prefix = listed.value.slice(0, position + 1);
+    const history = fingerprint(prefix);
+    // An append preserves earlier checks. A force push can invalidate their citations.
+    const result = cached && position >= 0 && cached.history === history
+      ? ok(cached.check)
+      : await this.verify(repository, pullRequest, revision, new Set(prefix), architecture);
+    if (result.ok && result.value.passed) {
+      await cache?.write(key, { inputs, head, history, check: result.value });
+    }
+    return result;
+  }
+
+  private async verify(
+    repository: string, pullRequest: PullRequestDetail, revision: Revision,
+    commits: Set<string>, architecture: DiagramCheck | undefined,
+  ): Promise<Result<RevisionCheck, GitHubError>> {
     const problems = architecture?.problems ?? [];
     let files: PullRequestFile[] = [];
 
-    if (position < 0) {
+    if (!commits.has(revision.commit)) {
       problems.push(`Revision commit ${revision.commit} is not part of this PR`);
     } else {
       const changed = await this.github.getChangedFiles(repository, pullRequest, revision.commit);

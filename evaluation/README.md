@@ -1,6 +1,6 @@
 # Seeded review pilot
 
-Run `node evaluation/trials.mjs /tmp/agentwatch-trial-01` with a fresh folder. Each synthetic PR produces two matched Markdown packets and a v1 Explanation file. The commit IDs identify synthetic snapshots only. Use the rendered Markdown offline. The JSON documents preserve the claims for inspection and have no live GitHub counterpart.
+Run `node evaluation/trials.mjs /tmp/luciddiff-trial-01` with a fresh folder. Each synthetic PR produces two matched Markdown packets and a v1 Explanation file. The commit IDs identify synthetic snapshots only. Use the rendered Markdown offline. The JSON documents preserve the claims for inspection and have no live GitHub counterpart.
 
 ## Facilitator procedure
 

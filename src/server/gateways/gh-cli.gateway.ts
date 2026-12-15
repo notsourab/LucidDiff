@@ -111,7 +111,7 @@ const STATES: Record<GhPullRequest["state"], PullRequestState> = {
   MERGED: "merged",
 };
 
-/** The GitHub gateway backed by the GitHub CLI, so agentWatch needs no token of its own. */
+/** The GitHub gateway backed by the GitHub CLI, so LucidDiff needs no token of its own. */
 export class GhCliGateway implements GitHubGateway {
   constructor(private readonly gh: RunGh = runGh) {}
 
@@ -308,7 +308,7 @@ export class GhCliGateway implements GitHubGateway {
       // SAFETY: gh prints the requested fields in GitHub's documented shapes.
       return ok(JSON.parse(result.value) as T);
     } catch {
-      return err({ kind: "unavailable", message: "gh printed output agentWatch could not read" });
+      return err({ kind: "unavailable", message: "gh printed output LucidDiff could not read" });
     }
   }
 
@@ -317,7 +317,7 @@ export class GhCliGateway implements GitHubGateway {
     if (result.kind === "not-installed") {
       return err({
         kind: "unavailable",
-        message: "agentWatch reads GitHub through the GitHub CLI. Install the GitHub CLI (gh) and run `gh auth login`.",
+        message: "LucidDiff reads GitHub through the GitHub CLI. Install the GitHub CLI (gh) and run `gh auth login`.",
       });
     }
     if (result.exitCode !== 0) {

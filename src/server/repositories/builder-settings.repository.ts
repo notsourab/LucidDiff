@@ -51,7 +51,7 @@ export class FileBuilderSettingsRepository {
       if (hasErrorCode(error, "ENOENT")) {
         return { preset: "custom", command: [], model: null, clonePaths: {}, challengeModel: DEFAULT_CHALLENGE_MODEL };
       }
-      throw new Error("agentWatch could not read its builder settings.", { cause: error });
+      throw new Error("LucidDiff could not read its builder settings.", { cause: error });
     }
   }
 
@@ -63,7 +63,7 @@ export class FileBuilderSettingsRepository {
       await rename(temporary, this.path);
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined);
-      throw new Error("agentWatch could not save its builder settings.", { cause: error });
+      throw new Error("LucidDiff could not save its builder settings.", { cause: error });
     }
   }
 }

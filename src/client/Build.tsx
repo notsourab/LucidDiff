@@ -1,18 +1,20 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, useState, type FormEvent } from "react";
 import { call, type WatchedRepo } from "./api.ts";
 
-export type SessionRevision = { importId: string; revision: number };
+import { BuildTracker, type SessionRevision } from "./build-tracker.ts";
+export type { SessionRevision } from "./build-tracker.ts";
+
 export const ReopenSession = createContext<(item: SessionRevision) => void>(() => {});
-type Estimate = Partial<SessionRevision> & {
-  mode: "full" | "incremental";
-  fullRebuild: boolean;
-  headSha: string;
-  changedFiles: number;
-  changedLines: number;
-  estimatedTokens: number;
-  skip: boolean;
-};
-type Progress = Partial<SessionRevision> & { id: string; state: string; error?: string };
+function tabStorage() {
+  try { return window.sessionStorage; } catch { return undefined; }
+}
+const builds = new BuildTracker(call, tabStorage());
+
+export function useBuild(path: string) {
+  useEffect(() => { void builds.resume(path); }, [path]);
+  return useSyncExternalStore(builds.subscribe, () => builds.get(path));
+}
+
 type Settings = {
   preset: "custom" | "claude-code" | "codex";
   model: string | null;
@@ -32,63 +34,23 @@ export function Build({
   notice: string;
 }) {
   const reopen = useContext(ReopenSession);
-  function finished({ importId, revision }: Partial<SessionRevision>, skipped: boolean) {
-    if (importId && revision) reopen({ importId, revision });
-    else reload(skipped ? "Already explained at this commit." : "Build complete.", revision);
-  }
-  const [estimate, setEstimate] = useState<Estimate>();
-  const [status, update] = useState(notice);
-  const [error, fail] = useState("");
-  const [busy, lock] = useState(false);
-  const mounted = useRef(false);
+  const task = useBuild(path);
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  async function refresh(start: boolean, fullRebuild = false) {
-    lock(true);
-    fail("");
-    update(start ? "Starting Build…" : "Estimating Build…");
-    setEstimate(undefined);
-    try {
-      if (!start || !estimate) {
-        const size = await call<Estimate>("GET", path + "/build-estimate" + (fullRebuild ? "?full=true" : ""));
-        if (!size.skip) setEstimate({ ...size, fullRebuild });
-        update(size.skip ? "Already explained at this commit." : "");
-        if (size.skip) finished(size, true);
-        return;
-      }
-      let progress = await call<Progress>("POST", path + "/build", {
-        headSha: estimate.headSha,
-        fullRebuild: estimate.fullRebuild,
-      });
-      while (mounted.current) {
-        if (progress.state === "failed") throw new Error(progress.error ?? "Build failed.");
-        if (["complete", "skipped"].includes(progress.state)) {
-          update(progress.state === "complete" ? "Build complete." : "Already explained at this commit.");
-          finished(progress, progress.state === "skipped");
-          break;
-        }
-        update("Build · " + progress.state + "…");
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        if (!mounted.current) break;
-        progress = await call<Progress>("GET", path + "/build/" + progress.id);
-      }
-    } catch (e) {
-      update("");
-      fail(e instanceof Error ? e.message : String(e));
-    } finally {
-      lock(false);
-    }
-  }
+    if (task?.kind !== "finished" || !builds.dismiss(path, task)) return;
+    const { importId, revision } = task.result;
+    if (importId && revision) reopen({ importId, revision });
+    else reload(task.skipped ? "Already explained at this commit." : "Build complete.", revision);
+  }, [task, path, reload, reopen]);
+  const busy = task?.kind === "busy" || task?.kind === "finished";
+  const status = task?.kind === "busy" ? task.status : task ? "" : notice;
+  const error = task?.kind === "failed" ? task.error : "";
+  const estimate = task?.kind === "estimate" ? task.estimate : undefined;
   return (
     <div className="build">
-      <button className="primary" disabled={busy} onClick={() => refresh(false)}>
+      <button className="primary" disabled={busy} onClick={() => builds.run(path, "refresh")}>
         Refresh
       </button>
-      <button disabled={busy} onClick={() => refresh(false, true)}>
+      <button disabled={busy} onClick={() => builds.run(path, "full")}>
         Full rebuild
       </button>
       <span role="status">{status}</span>
@@ -105,8 +67,8 @@ export function Build({
             {estimate.changedFiles === 1 ? "file" : "files"} · {estimate.changedLines} changed{" "}
             {estimate.changedLines === 1 ? "line" : "lines"}
           </span>
-          <button onClick={() => refresh(true)}>Start Build</button>
-          <button onClick={() => setEstimate(undefined)}>Cancel</button>
+          <button onClick={() => builds.run(path, "start")}>Start Build</button>
+          <button onClick={() => task && builds.dismiss(path, task)}>Cancel</button>
         </>
       )}
     </div>

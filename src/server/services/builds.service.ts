@@ -98,7 +98,7 @@ export class BuildsService {
     };
   }
 
-  async start(repoId: string, pullRequestNumber: number, estimatedHead: string, fullRebuild = false): Promise<BuildProgress> {
+  async start(repoId: string, pullRequestNumber: number, estimatedHead: string, fullRebuild = false, buildId: string = randomUUID()): Promise<BuildProgress> {
     const target = await this.target(repoId, pullRequestNumber);
     const { repo, pullRequest } = target;
     if (estimatedHead !== pullRequest.headSha) {
@@ -111,10 +111,13 @@ export class BuildsService {
       throw new BuildRequestError("build-in-progress", "A Build for this PR is already in progress.");
     }
     if (this.shutdown.signal.aborted) {
-      throw new BuildRequestError("build-in-progress", "agentWatch is shutting down.");
+      throw new BuildRequestError("build-in-progress", "LucidDiff is shutting down.");
     }
 
-    const progress: BuildProgress = { id: randomUUID(), headSha: estimatedHead, state: "preparing" };
+    if (this.builds.has(buildId)) {
+      throw new BuildRequestError("build-in-progress", "This Build ID has already been used.");
+    }
+    const progress: BuildProgress = { id: buildId, headSha: estimatedHead, state: "preparing" };
     this.builds.set(progress.id, { repo: repo.id.toLowerCase(), pullRequest: pullRequestNumber, progress });
     this.trimHistory();
     // Reserve the PR before reading its file, so a prior Build cannot finish between the read and reservation.
@@ -269,7 +272,7 @@ export class BuildsService {
     } catch (error) {
       Object.assign(progress, {
         state: "failed",
-        error: this.shutdown.signal.aborted ? "The Build stopped when agentWatch closed." :
+        error: this.shutdown.signal.aborted ? "The Build stopped when LucidDiff closed." :
           error instanceof Error ? error.message : "The Build failed.",
       });
     }
@@ -337,6 +340,6 @@ function fromWatchedRepo(error: WatchedRepoError): BuildRequestError {
     case "github-unavailable":
       return new BuildRequestError(error.kind, error.message);
     default:
-      return new BuildRequestError(error.kind, "agentWatch could not find the watched repository.");
+      return new BuildRequestError(error.kind, "LucidDiff could not find the watched repository.");
   }
 }
