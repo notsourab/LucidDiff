@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DiagramView, DiagramEdge } from "../shared/codebase-map.js";
 import type { CodeReference } from "../shared/explanation.js";
-import { DiagramSlide, edgeLabel, isAbsent } from "./DiagramSlide.js";
+import { actionPhase, diagramCaption, edgeLabel, singleValueChange, stepLabel } from "./diagram-caption.js";
+import { DiagramEvents } from "./DiagramEvents.js";
+import { ExecutionPaths } from "./ExecutionPaths.js";
+import { DiagramSlide, isAbsent } from "./DiagramSlide.js";
 
 interface ChangeDiagramProps {
   slides: DiagramView[];
   repo: string;
   renderClaim: (id: string) => ReactNode;
+  claimEvidence: (claimId: string) => CodeReference[];
   renderSource: (ref: CodeReference) => ReactNode;
 }
 
@@ -19,33 +23,48 @@ function presentation(slides: DiagramView[]) {
     frames.push({ diagram, phase: diagram.documented ? "after" : "before" });
     const byId = new Map(diagram.edges.map((edge) => [edge.id, edge]));
     const ids = diagram.actionOrder ?? [...byId.keys()];
+    let current: Phase = "before";
     for (const id of ids) {
       const action = byId.get(id);
-      if (action) frames.push({ diagram, phase: action.change === "removed" ? "before" : "after", action });
+      if (!action) continue;
+      const phase: Phase = diagram.documented ? "after" : actionPhase(action, current);
+      if (phase === "after") current = phase;
+      frames.push({ diagram, phase, action });
     }
     if (!diagram.documented) frames.push({ diagram, phase: "after" });
   }
   return frames;
 }
 
-export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: ChangeDiagramProps) {
+export function ChangeDiagram({ slides, repo, renderClaim, claimEvidence, renderSource }: ChangeDiagramProps) {
   const deck = useRef<HTMLElement>(null);
   const [compareMode, setCompare] = useState(false);
   const [index, setIndex] = useState(0);
   const [selection, select] = useState<{ id: string; phase: Phase }>();
   const frames = presentation(slides);
   const { diagram, phase, action } = frames[index]!;
-  const compare = compareMode && !diagram.documented;
+  const [view, setView] = useState("overview");
+  const [stepIndex, inspectStep] = useState<number>();
+  const paths = view === "paths";
+  const overview = view === "overview";
+  const steps = view === "sequence" ? diagram.sequence : view === "states" ? diagram.transitions : undefined;
+  const step = stepIndex === undefined ? undefined : steps?.[stepIndex];
+  function choose(next: string) {
+    select(undefined);
+    inspectStep(undefined);
+    setView(next);
+  }
+  const compare = compareMode && overview && !diagram.documented;
   const firstLabel = diagram.documented ? "Overview" : "Before";
   const lastLabel = diagram.documented ? "Last step" : "After";
   const move = (next: number) => {
     if (!frames[next]) return;
-    if (frames[next].diagram !== diagram) select(undefined);
+    if (frames[next].diagram !== diagram || !overview) choose("overview");
     setIndex(next);
   };
   useEffect(() => {
     function navigate(event: KeyboardEvent) {
-      if (!deck.current || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
+      if (!overview || !deck.current || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
         return;
       if (!(event.target instanceof Element) || event.target.closest("input,textarea,select,[contenteditable],summary"))
         return;
@@ -64,17 +83,23 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
     return () => window.removeEventListener("keydown", navigate);
   });
   const selected = selection?.id;
-  const shownPhase = compare && selection ? selection.phase : phase;
+  const shownPhase = !overview ? "after" : compare && selection ? selection.phase : phase;
   const node = diagram.nodes.find((n) => n.id === selected);
   const edge = diagram.edges.find((e) => e.id === selected);
   const picked = node ?? edge;
   const element = picked && !isAbsent(picked.change, shownPhase) ? picked : undefined;
-  const name = node?.name ?? (edge ? edgeLabel(edge, shownPhase) : undefined);
-  const references =
-    (shownPhase === "after" || element?.change === "added") && element?.change !== "removed" && element?.afterReferences
+  const name = step?.label ?? node?.name ?? (edge ? edgeLabel(edge, shownPhase) : undefined);
+  const decision = paths && diagram.branch?.decision === selected ? diagram.branch : undefined;
+  const claimIds = step ? [step.claimId] : decision
+    ? [...new Set(decision.paths.map(path => path.claimId))]
+    : element?.claimIds ?? [];
+  const references = step || decision
+    ? [...new Map(claimIds.flatMap(claimEvidence)
+        .map((ref) => [JSON.stringify(ref), ref])).values()]
+    : (shownPhase === "after" || element?.change === "added") && element?.change !== "removed" && element?.afterReferences
       ? element.afterReferences
       : (element?.references ?? []);
-  const sourcePhase =
+  const sourcePhase = step || decision ? undefined :
     element?.change === "added"
       ? "after"
       : element?.change === "removed"
@@ -87,16 +112,13 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
     : diagram.fileOverview
       ? "Changed files"
       : { "application-code": "Architecture", infrastructure: "Deployment", "data-flow": "Data flow" }[diagram.kind];
-  const caption = (p: Phase) => {
-    if (!action) {
-      const changed = diagram.edges.find((edge) => edge.beforeLabel && edge.beforeLabel !== edge.label);
-      if (changed) return edgeLabel(changed, p);
-      const setting = diagram.nodes.find((node) => node.values && node.values.before !== node.values.after);
-      return setting?.values ? `${setting.name} · ${setting.values[p]}` : null;
-    }
-    if (isAbsent(action.change, p)) return p === "before" ? "This step did not exist" : "This step was removed";
-    return edgeLabel(action, p);
-  };
+  const stepTitle = action && !diagram.documented ? stepLabel(action) : undefined;
+  const caption = (p: Phase) => diagramCaption(diagram, p, action);
+  const preview = overview && !compare && !action && phase === "before" && singleValueChange(diagram);
+  const choices: [string, string][] = [["overview", title]];
+  if (diagram.branch) choices.push(["paths", "Execution paths"]);
+  if (diagram.sequence) choices.push(["sequence", "Sequence"]);
+  if (diagram.transitions) choices.push(["states", "State transitions"]);
   const start = frames.findIndex((frame) => frame.diagram === diagram);
   const end = frames.findLastIndex((frame) => frame.diagram === diagram);
   const show = (p: Phase) => (
@@ -105,7 +127,8 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
       phase={p}
       selectedId={selected}
       focusEdge={action}
-      caption={caption(p)}
+      stepTitle={compare ? undefined : stepTitle}
+      caption={diagramCaption(diagram, p, action, compare)}
       onSelect={(id) => select({ id, phase: p })}
     />
   );
@@ -115,23 +138,46 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
       tabIndex={0}
       className="aw-diagram"
       aria-label="Visual explanation"
-      aria-roledescription="slideshow"
+      aria-roledescription={overview ? "slideshow" : undefined}
     >
       <div className="aw-deck">
+        {slides.length > 1 && (
+          <select className="aw-slide-picker" aria-label="Review question" value={slides.indexOf(diagram)}
+            onChange={event => move(frames.findIndex(frame => frame.diagram === slides[Number(event.target.value)]))}>
+            {slides.map((slide, i) => <option key={i} value={i}>{slide.levelName} · {slide.question}</option>)}
+          </select>
+        )}
+        {choices.length > 1 && (
+          <div className="aw-deck__mode aw-perspectives" role="group" aria-label="Diagram perspective"
+            onKeyDown={event => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              event.preventDefault();
+              const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+              const index = buttons.findIndex(button => button === event.target);
+              const next = buttons.at((index + (event.key === "ArrowRight" ? 1 : -1)) % buttons.length);
+              next?.focus();
+              next?.click();
+            }}>
+            {choices.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="aw-deck__head">
-          <h3 className="aw-diagram__question">{diagram.question}</h3>
-          {diagram.documented ? (
+          <div className="aw-deck__prompt">
+            <h3 className="aw-diagram__question">{diagram.question}</h3>
+            {preview && <div className="aw-delta">{preview}</div>}
+          </div>
+          {overview && (diagram.documented ? (
             <span className="workflow-label">Documented workflow</span>
           ) : (
             <div className="aw-deck__mode" role="group" aria-label="Diagram layout">
-              <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
-                Slideshow
-              </button>
-              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)}>
-                Side by side
-              </button>
+              <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>Slideshow</button>
+              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)}>Side by side</button>
             </div>
-          )}
+          ))}
         </div>
         <div
           className="aw-deck__stage"
@@ -139,10 +185,15 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
           data-active={action ? "action" : phase}
           key={slides.indexOf(diagram)}
         >
-          {show(compare ? "before" : phase)}
+          {steps ? (
+            <DiagramEvents steps={steps} nodes={diagram.nodes} selected={stepIndex} inspect={inspectStep} />
+          ) : paths && diagram.branch ? (
+            <ExecutionPaths branch={diagram.branch} nodes={diagram.nodes} selected={selected}
+              inspect={(id) => select({ id, phase: "after" })} />
+          ) : show(compare ? "before" : phase)}
           {compare && show("after")}
         </div>
-        <div className="aw-deck__footer">
+        {overview && <div className="aw-deck__footer">
           <div className="aw-route" role="group" aria-label="Jump within this diagram">
             <button type="button" onClick={() => move(start)} aria-current={index === start ? "step" : undefined}>
               {firstLabel}
@@ -150,7 +201,9 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
             <div className="aw-route__rail">
               {end - start <= 8 ? (
                 frames.slice(start, end + 1).map((step, i) => {
-                  const label = step.action ? edgeLabel(step.action, step.phase) : i === 0 ? firstLabel : lastLabel;
+                  const label = step.action
+                    ? diagramCaption(diagram, step.phase, step.action) ?? edgeLabel(step.action, step.phase)
+                    : i === 0 ? firstLabel : step.phase === "before" ? "Before" : lastLabel;
                   return (
                     <button
                       type="button"
@@ -185,8 +238,8 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
               {index + 1} of {frames.length}
               <span className="aw-deck__sr">
                 {" "}
-                · {diagram.documented ? "Documented workflow" : compare ? "Side by side" : phase} ·{" "}
-                {action ? caption(phase) : diagram.question}
+                · {diagram.documented ? "Documented workflow" : compare ? "Side by side" : stepTitle ?? phase} ·{" "}
+                {caption(phase) ?? diagram.question}
               </span>
             </span>
             <button
@@ -199,28 +252,30 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
               →
             </button>
           </div>
-        </div>
+        </div>}
       </div>
-      {!element && (
+      {!element && !step && (
         <div className="aw-figure-caption">
           <span>
-            {title}
+            {choices.find(([key]) => key === view)?.[1]}
             {title !== diagram.levelName && " / " + diagram.levelName}
           </span>
           <span>
-            {diagram.documented
+            {steps ? "Select an event to inspect the code" : paths ? "Select a path to trace it or a component to inspect code" : diagram.documented
               ? "Select a step or participant to read the documentation"
               : diagram.fileOverview
                 ? "Select a file to inspect its citations"
-                : "Select a component to inspect the code"}
+                : diagram.edges.length
+                  ? "Select a component or arrow to inspect the code"
+                  : "Select a component to inspect the code"}
           </span>
         </div>
       )}
-      {element && (
+      {(element || step) && (
         <section className="aw-diagram__detail" aria-label="Diagram evidence">
           <div className="list-heading">
             <h3>{name}</h3>
-            <button type="button" aria-label="Close diagram evidence" onClick={() => select(undefined)}>
+            <button type="button" aria-label="Close diagram evidence" onClick={() => choose(view)}>
               ×
             </button>
             {node?.openWikiUrl && (
@@ -231,10 +286,10 @@ export function ChangeDiagram({ slides, repo, renderClaim, renderSource }: Chang
           </div>
           {diagram.fileOverview && !references.length && (
             <p className="meta">
-              {!element.claimIds.length ? "No claims cite this file." : "No cited lines in this state."}
+              {!element?.claimIds.length ? "No claims cite this file." : "No cited lines in this state."}
             </p>
           )}
-          {element.claimIds.map((id) => (
+          {claimIds.map((id) => (
             <p key={id}>{renderClaim(id)}</p>
           ))}
           {references.length > 0 && (

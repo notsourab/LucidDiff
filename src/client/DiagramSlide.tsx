@@ -1,12 +1,14 @@
 import { useId, useRef, useLayoutEffect, useState } from "react";
 import type { ChangeMark, DiagramEdge, DiagramNode, DiagramView } from "../shared/codebase-map.js";
+import { edgeLabel } from "./diagram-caption.js";
 import "./diagram-slide.css";
 
 interface DiagramSlideProps {
   slide: DiagramView;
   phase: "map" | "before" | "after";
   focusEdge?: DiagramEdge | undefined;
-  caption?: string | null;
+  stepTitle?: string | undefined;
+  caption?: string | undefined;
   selectedId?: string | undefined;
   onSelect(id: string): void;
 }
@@ -22,18 +24,6 @@ const TYPE_LABELS = {
   infrastructure: "Infrastructure",
   "data-flow": "Data",
 } as const;
-const EDGE_LABELS = {
-  calls: "calls",
-  "depends-on": "depends on",
-  deploys: "deploys",
-  reads: "reads",
-  writes: "writes",
-  "flows-to": "flows to",
-} as const;
-
-export function edgeLabel(edge: DiagramEdge, phase: DiagramSlideProps["phase"]) {
-  return phase === "before" && edge.beforeLabel ? edge.beforeLabel : (edge.label ?? EDGE_LABELS[edge.kind]);
-}
 
 const WIDTH = 945;
 const NODE_WIDTH = 208;
@@ -55,7 +45,7 @@ interface Position {
   narrow?: boolean;
 }
 
-export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, caption }: DiagramSlideProps) {
+export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, caption, stepTitle }: DiagramSlideProps) {
   const arrowId = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"wide" | "compact" | "narrow">("wide");
@@ -105,7 +95,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
     })
       ? 18
       : 0;
-  const phaseLabel = slide.documented
+  const phaseLabel = stepTitle ?? (slide.documented
     ? focusEdge
       ? "Step"
       : "Overview"
@@ -113,7 +103,7 @@ export function DiagramSlide({ slide, phase, selectedId, onSelect, focusEdge, ca
       ? "Base branch"
       : phase === "before"
         ? "Before"
-        : "After";
+        : "After");
 
   return (
     <div className="aw-slide" ref={viewport} data-phase={phase}>

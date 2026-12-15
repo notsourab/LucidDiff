@@ -1,9 +1,9 @@
 .citation {
   margin: 0.5rem 0;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   overflow: hidden;
-  background: #112629;
-  color: #e0eeeb;
+  background: var(--bg);
+  color: var(--text);
   font:
     13px/1.7 ui-monospace,
     "SFMono-Regular",
@@ -16,9 +16,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  background: #1c383b;
+  background: var(--stage);
   padding: 0.45rem 0.9rem;
-  color: #bfd2d1;
+  color: var(--secondary);
 }
 .citation-bar {
   font:
@@ -28,7 +28,7 @@
 .citation-bar strong {
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: #92e3ce;
+  color: var(--original);
 }
 .citation pre {
   margin: 0;
@@ -59,47 +59,47 @@
   left: 0;
   width: 4em;
   text-align: right;
-  color: #96afaf;
-  background: #112629;
+  color: var(--muted);
+  background: var(--bg);
   padding-right: 1em;
 
-  border-right: 1px solid #30494c;
+  border-right: 1px solid var(--line);
   user-select: none;
 }
 .code-line[data-target="true"] {
-  background: #315455;
+  background: var(--current);
 }
 .citation .comment {
-  color: #a3b8b6;
+  color: var(--muted);
   font-style: italic;
 }
 .citation .keyword,
 .citation .tag,
 .citation .boolean {
-  color: #e6b1ff;
+  color: var(--keyword);
 }
 .citation .function,
 .citation .class-name,
 .citation .builtin {
-  color: #8ed6ff;
+  color: var(--accent);
 }
 .citation .number,
 .citation .variable,
 .citation .constant {
-  color: #ffcb91;
+  color: var(--changed);
 }
 .citation .operator,
 .citation .punctuation {
-  color: #b7cdce;
+  color: var(--secondary);
 }
 .citation .string,
 .citation .attr-value,
 .citation .template-string {
-  color: #aff0ad;
+  color: var(--added);
 }
 .citation .property,
 .citation .attr-name {
-  color: #70e5d0;
+  color: var(--original);
 }
 .citation .code-line button {
   display: inline;
@@ -112,19 +112,19 @@
   font: inherit;
 }
 .citation .code-line button:is(:hover, :focus) {
-  background: #345358;
+  background: var(--current);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .citation-hint {
-  color: #e0eeeb;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 .citation-hint button {
   flex: none;
-  background: #112629;
-  color: #94f2d9;
-  border-color: #426666;
+  background: var(--bg);
+  color: var(--original);
+  border-color: var(--outline);
   font-size: 12px;
 }
 .citation-hint {

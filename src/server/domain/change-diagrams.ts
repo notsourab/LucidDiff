@@ -207,7 +207,28 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
   if (!nodes.some(({ change }) => change !== "unchanged") && !edges.some(({ change }) => change !== "unchanged")) {
     return "A changed-neighbourhood diagram must show at least one change.";
   }
-  const { actionOrder } = spec;
+  const { actionOrder, branch, sequence, transitions } = spec;
+  const active = new Map(nodes.filter(node => node.change !== "removed").map(node => [node.id, node]));
+  for (const step of sequence ?? []) {
+    if (!active.has(step.from) || !active.has(step.to) ||
+        ![step.from, step.to].some(id => active.get(id)?.claimIds.includes(step.claimId))) {
+      return "Each message must cite a participant claim and use visible after-state components.";
+    }
+  }
+  for (const step of transitions ?? []) {
+    if (!active.get(step.componentId)?.claimIds.includes(step.claimId)) {
+      return "Each transition must cite a claim on its visible after-state component.";
+    }
+  }
+  if (branch) {
+    const steps = [branch.decision, ...branch.paths.flatMap((path) => path.steps)];
+    if (branch.join) steps.push(branch.join);
+    if (steps.some((id) => !active.has(id))) return "A branch references a component outside the after-state.";
+    const evidence = spec.claimIdsByElement[branch.decision];
+    if (branch.paths.some((path) => !Array.isArray(evidence) || !evidence.includes(path.claimId))) {
+      return "Each path must cite a claim attached to the decision component.";
+    }
+  }
   if (actionOrder !== undefined) {
     if (new Set(actionOrder).size !== actionOrder.length) return "A diagram action order repeats a relation.";
     const visibleIds = new Set(edges.map(({ id }) => id));
@@ -217,6 +238,9 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
   }
   return {
     kind, levelId: spec.levelId, levelName: level?.name ?? "Services", question: spec.question, nodes, edges,
+    ...(branch && { branch }),
+    ...(sequence && { sequence }),
+    ...(transitions && { transitions }),
     ...(actionOrder !== undefined ? { actionOrder } : {}),
   };
 }

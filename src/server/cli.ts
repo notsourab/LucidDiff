@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -9,13 +10,21 @@ import { hasErrorCode } from "./lib/errors.js";
 
 const DEFAULT_PORT = 4317;
 
-const USAGE = `Usage: agentwatch [options]
+function defaultDataDir(): string {
+  const configured = process.env.LUCIDDIFF_HOME ?? process.env.AGENTWATCH_HOME;
+  if (configured !== undefined) return configured;
+  const current = join(homedir(), ".luciddiff");
+  const legacy = join(homedir(), ".agentwatch");
+  return !existsSync(current) && existsSync(legacy) ? legacy : current;
+}
 
-Starts agentWatch on this computer and opens it in your browser.
+const USAGE = `Usage: luciddiff [options]
+
+Starts LucidDiff on this computer and opens it in your browser.
 
 Options:
   --port <n>        Port to serve on (default ${DEFAULT_PORT}; a free one if taken)
-  --data-dir <dir>  Where settings are kept (default $AGENTWATCH_HOME or ~/.agentwatch)
+  --data-dir <dir>  Where settings are kept (default $LUCIDDIFF_HOME or ~/.luciddiff)
   --no-open         Don't open the browser
   --verbose         Log every request
   -h, --help        Show this help
@@ -37,23 +46,23 @@ async function main(): Promise<number> {
   }
   const port = values.port === undefined ? DEFAULT_PORT : Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    process.stderr.write(`agentwatch: --port must be a port number\n\n${USAGE}`);
+    process.stderr.write(`luciddiff: --port must be a port number\n\n${USAGE}`);
     return 2;
   }
 
   const login = await runGh(["auth", "status", "--hostname", "github.com"]);
   if (login.kind === "not-installed") {
-    process.stderr.write("agentwatch: install the GitHub CLI (https://cli.github.com), then run `gh auth login`.\n");
+    process.stderr.write("luciddiff: install the GitHub CLI (https://cli.github.com), then run `gh auth login`.\n");
     return 1;
   }
   if (login.exitCode !== 0) {
-    process.stderr.write("agentwatch: you're not logged in to GitHub. Run `gh auth login`, then try again.\n");
+    process.stderr.write("luciddiff: you're not logged in to GitHub. Run `gh auth login`, then try again.\n");
     return 1;
   }
 
   const options = {
     github: new GhCliGateway(runGh),
-    dataDir: values["data-dir"] ?? process.env.AGENTWATCH_HOME ?? join(homedir(), ".agentwatch"),
+    dataDir: values["data-dir"] ?? defaultDataDir(),
     clientDir: join(import.meta.dirname, "..", "client"),
     logLevel: values.verbose ? ("info" as const) : ("warn" as const),
   };
@@ -65,8 +74,8 @@ async function main(): Promise<number> {
     server = await startServer({ ...options, port: 0 });
   }
 
-  process.stdout.write(`agentWatch is running at ${server.url}\nPress Ctrl+C to stop.\n`);
-  if (!values["no-open"]) openBrowser(server.url);
+  process.stdout.write(`LucidDiff is running at ${server.url}/workspace\nPress Ctrl+C to stop.\n`);
+  if (!values["no-open"]) openBrowser(`${server.url}/workspace`);
 
   await new Promise<void>((resolve) => {
     process.once("SIGINT", resolve);
@@ -92,7 +101,7 @@ function openBrowser(url: string): void {
 main().then(
   (code) => process.exit(code),
   (error: unknown) => {
-    process.stderr.write(`agentwatch: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`luciddiff: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   },
 );
