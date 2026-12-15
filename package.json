@@ -1,5 +1,5 @@
 {
-  "name": "agentwatch",
+  "name": "luciddiff",
   "version": "0.1.0",
   "description": "Local-first visual Explanations of agent-written pull requests",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "node": ">=22.13.0"
   },
   "bin": {
-    "agentwatch": "dist/server/cli.js"
+    "luciddiff": "dist/server/cli.js"
   },
   "scripts": {
     "build": "vite build && node node_modules/typescript/bin/tsc -p tsconfig.server.json",

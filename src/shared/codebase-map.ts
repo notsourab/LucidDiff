@@ -57,6 +57,32 @@ export type MapChange =
   | { kind: "add-relation"; relation: MapRelation }
   | { kind: "remove-relation"; relation: Pick<MapRelation, "sourceId" | "targetId" | "kind"> };
 
+export interface MessageStep {
+  from: string;
+  to: string;
+  label: string;
+  claimId: string;
+}
+
+export interface StateTransition extends MessageStep {
+  componentId: string;
+}
+
+/** A cited decision in the proposed code. Steps refer to visible components in execution order. */
+export interface ExecutionBranch {
+  decision: string;
+  paths: [ExecutionPath, ExecutionPath];
+  /** Shared continuation when both paths rejoin instead of returning. */
+  join?: string;
+}
+
+export interface ExecutionPath {
+  label: string;
+  steps: string[];
+  claimId: string;
+  stop?: string;
+}
+
 export interface DiagramSpec {
   mapCommit: string;
   /** null draws services. Any other level draws that component's direct children and neighbouring services. */
@@ -68,6 +94,9 @@ export interface DiagramSpec {
   claimIdsByElement: Record<string, string[]>;
   /** Relations in action order, using their IDs as drawn on this slide. */
   actionOrder?: string[];
+  branch?: ExecutionBranch;
+  sequence?: MessageStep[];
+  transitions?: StateTransition[];
 }
 
 export type ChangeMark = "added" | "removed" | "changed" | "unchanged";
@@ -91,6 +120,7 @@ export interface DiagramEdge extends MapRelation {
 
 export interface DiagramView {
   fileOverview?: boolean;
+  documented?: boolean;
   kind: ComponentKind;
   levelId: string | null;
   levelName: string;
@@ -98,6 +128,9 @@ export interface DiagramView {
   nodes: DiagramNode[];
   edges: DiagramEdge[];
   actionOrder?: string[];
+  branch?: ExecutionBranch;
+  sequence?: MessageStep[];
+  transitions?: StateTransition[];
 }
 
 export const relationId = ({ sourceId, targetId, kind }: Pick<MapRelation, "sourceId" | "targetId" | "kind">) =>

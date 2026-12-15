@@ -88,7 +88,10 @@ function diagramFields(value: JsonObject): boolean {
 }
 
 function isDiagramElement(value: unknown): value is DiagramElement {
-  return object(value, ["id", "label", "change", "claimIds", "componentId"]) && text(value.id)
+  return object(value, ["id", "label", "change", "claimIds", "componentId", "values"]) && text(value.id)
+    && (value.values === undefined || (value.change === "changed" && object(value.values, ["before", "after"])
+      && text(value.values.before) && text(value.values.after) && value.values.before.trim() !== value.values.after.trim()
+      && [value.values.before, value.values.after].every(v => v.trim().length > 0 && v.length <= 22)))
     && (value.componentId === undefined || text(value.componentId)) && diagramFields(value);
 }
 
@@ -98,7 +101,8 @@ function isDiagramRelation(value: unknown): value is DiagramRelation {
 }
 
 function isDiagram(value: unknown): value is Diagram {
-  return object(value, ["elements", "relations"]) && list(value.elements, isDiagramElement)
+  return object(value, ["elements", "relations", "mode"])
+    && (value.mode === undefined || value.mode === "change" || value.mode === "documented") && list(value.elements, isDiagramElement)
     && list(value.relations, isDiagramRelation);
 }
 
@@ -130,12 +134,13 @@ function isIssueSnapshot(value: unknown): value is IssueSnapshot {
 function isRevision(value: unknown): value is Revision {
   return object(value, [
     "number", "commit", "builder", "issue", "asked", "mixedPurpose", "delivered", "outOfScope", "uncertainty",
-    "risks", "blocks", "unappliedSuggestions", "quiz",
+    "risks", "blocks", "diagramOmission", "unappliedSuggestions", "quiz",
   ]) && positiveInteger(value.number) && isCommit(value.commit)
     && object(value.builder, ["agent", "model"]) && text(value.builder.agent) && text(value.builder.model)
     && isIssueSnapshot(value.issue) && text(value.asked) && list(value.delivered, isClaim)
     && (value.mixedPurpose === undefined || typeof value.mixedPurpose === "boolean")
     && list(value.outOfScope, isClaim) && list(value.uncertainty, isClaim) && list(value.risks, isRisk)
+    && (value.diagramOmission === undefined || text(value.diagramOmission))
     && list(value.blocks, isBlock) && object(value.unappliedSuggestions, ["count", "links"])
     && nonnegativeInteger(value.unappliedSuggestions.count) && list(value.unappliedSuggestions.links, httpsLink)
     && list(value.quiz, isQuizQuestion);

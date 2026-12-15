@@ -17,24 +17,34 @@ type MapSnapshot = (commit?: string) => Promise<CodebaseMap | null>;
 
 const MAX_ELEMENTS = 60;
 
-// Earlier v1 files store the visible elements directly and only cite their supporting claims.
+// Standalone diagrams and older v1 diagrams both resolve evidence through Block claims.
 function embeddedSlide(block: Block): DiagramView | string | undefined {
   if (!block.diagram || block.diagrams?.length) return;
-  const { elements, relations } = block.diagram;
+  const { elements, relations, mode } = block.diagram;
+  const items = [...elements, ...relations];
+  if (mode && (!elements.length || elements.some((e) => e.componentId !== undefined) ||
+      items.some((item) => !item.claimIds.length || !item.label.trim()))) {
+    return "Standalone diagrams require labeled elements and cited claims for every element and relation.";
+  }
+  if (mode === "documented" && (!relations.length || items.some((item) => item.change !== "unchanged"))) {
+    return "A documented workflow needs ordered steps without runtime changes.";
+  }
   if (elements.length + relations.length > MAX_ELEMENTS) return "A diagram exceeds 60 elements.";
   const ids = new Set(elements.map((element) => element.id));
   if (ids.size !== elements.length || relations.some(({ source, target }) => !ids.has(source) || !ids.has(target))) {
     return "A diagram contains duplicate elements or a missing relation endpoint.";
   }
   const claims = new Map(block.claims.map((claim) => [claim.id, claim]));
-  if ([...elements, ...relations].some(({ claimIds }) => claimIds.some((id) => !claims.has(id)))) {
+  if (items.some(({ claimIds }) => claimIds.some((id) => !claims.has(id)))) {
     return "A diagram references a missing claim in its Block.";
   }
   const references = (claimIds: string[]) => [...new Map(claimIds.flatMap((id) => claims.get(id)?.references ?? [])
     .map((reference) => [JSON.stringify(reference), reference])).values()];
   return {
     kind: block.kind, question: block.question, levelId: null, levelName: block.title,
-    nodes: elements.map(({ id, label, change, claimIds }) => ({
+    ...(mode === "documented" && { documented: true }),
+    nodes: elements.map(({ id, label, change, claimIds, values }) => ({
+      ...(values && { values }),
       id, name: label, change, claimIds, references: references(claimIds), kind: block.kind, parentId: null,
     })),
     edges: relations.map(({ source, target, label, change, claimIds }, index) => ({
@@ -197,7 +207,28 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
   if (!nodes.some(({ change }) => change !== "unchanged") && !edges.some(({ change }) => change !== "unchanged")) {
     return "A changed-neighbourhood diagram must show at least one change.";
   }
-  const { actionOrder } = spec;
+  const { actionOrder, branch, sequence, transitions } = spec;
+  const active = new Map(nodes.filter(node => node.change !== "removed").map(node => [node.id, node]));
+  for (const step of sequence ?? []) {
+    if (!active.has(step.from) || !active.has(step.to) ||
+        ![step.from, step.to].some(id => active.get(id)?.claimIds.includes(step.claimId))) {
+      return "Each message must cite a participant claim and use visible after-state components.";
+    }
+  }
+  for (const step of transitions ?? []) {
+    if (!active.get(step.componentId)?.claimIds.includes(step.claimId)) {
+      return "Each transition must cite a claim on its visible after-state component.";
+    }
+  }
+  if (branch) {
+    const steps = [branch.decision, ...branch.paths.flatMap((path) => path.steps)];
+    if (branch.join) steps.push(branch.join);
+    if (steps.some((id) => !active.has(id))) return "A branch references a component outside the after-state.";
+    const evidence = spec.claimIdsByElement[branch.decision];
+    if (branch.paths.some((path) => !Array.isArray(evidence) || !evidence.includes(path.claimId))) {
+      return "Each path must cite a claim attached to the decision component.";
+    }
+  }
   if (actionOrder !== undefined) {
     if (new Set(actionOrder).size !== actionOrder.length) return "A diagram action order repeats a relation.";
     const visibleIds = new Set(edges.map(({ id }) => id));
@@ -207,6 +238,9 @@ function buildSlide(kind: BlockKind, spec: DiagramSpec, before: MapGraph, after:
   }
   return {
     kind, levelId: spec.levelId, levelName: level?.name ?? "Services", question: spec.question, nodes, edges,
+    ...(branch && { branch }),
+    ...(sequence && { sequence }),
+    ...(transitions && { transitions }),
     ...(actionOrder !== undefined ? { actionOrder } : {}),
   };
 }

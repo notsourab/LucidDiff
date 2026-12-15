@@ -59,8 +59,10 @@ function items(revision: Revision): Map<string, Item> {
       add(`terraform-plan-${index}`, "Blocks", plan.status === "attached" ? `Terraform plan attached\n${plan.url}` : "Terraform plan not attached");
     }
     claims("Block claims", block.claims);
+    if (block.diagram?.mode) add(`${index}-mode`, "Diagram", block.diagram.mode);
     for (const element of block.diagram?.elements ?? []) {
-      add(`${index}-node-${element.id}`, "Diagram", `${element.label} · ${element.change}`);
+      const values = element.values ? ` · ${element.values.before} → ${element.values.after}` : "";
+      add(`${index}-node-${element.id}`, "Diagram", `${element.label} · ${element.change}${values}`);
     }
     for (const [i, edge] of (block.diagram?.relations ?? []).entries()) {
       add(`${index}-edge-${i}`, "Diagram", `${edge.source} → ${edge.target} · ${edge.label} · ${edge.change}`);
@@ -69,6 +71,20 @@ function items(revision: Revision): Map<string, Item> {
       const prefix = `${index}-slide-${slide}`;
       add(prefix, "Diagram", [diagram.question, diagram.levelId ?? "Services", diagram.mapCommit.slice(0, 7),
         ...diagram.componentIds].join("\n"));
+      for (const kind of ["sequence", "transitions"] as const) {
+        for (const [i, step] of (diagram[kind] ?? []).entries()) {
+          add(`${prefix}-${kind}-${i}`, "Diagram",
+            [kind, "componentId" in step ? step.componentId : "", step.from, step.label, step.to].filter(Boolean).join(" → "),
+            block.claims.find(claim => claim.id === step.claimId)?.references);
+        }
+      }
+      if (diagram.branch) {
+        const { decision, paths, join } = diagram.branch;
+        for (const [i, path] of paths.entries()) {
+          add(`${prefix}-path-${i}`, "Diagram", [decision, path.label, ...path.steps, path.stop ?? join].join(" → "),
+            block.claims.find((claim) => claim.id === path.claimId)?.references);
+        }
+      }
       for (const [i, change] of diagram.changes.entries()) {
         const id = `${prefix}-change-${i}`;
         switch (change.kind) {

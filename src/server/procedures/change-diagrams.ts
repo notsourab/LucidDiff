@@ -30,5 +30,18 @@ IDs and names. A stable component's changed code is an update. A moved component
 For a sequence of actions, set the optional "actionOrder" to the IDs of the relevant visible relations in the order
 they occur. Use the source and target IDs as drawn on this slide. List each relation at most once and omit context
 relations that are not actions in the sequence.
+For a cited two-way decision in the proposed code, add an optional "branch" to the slide:
+{"decision":"<visible component ID>","paths":[{"label":"Hit","steps":[],"stop":"Return cached results","claimId":"hit"},
+{"label":"Miss","steps":["<component ID>"],"stop":"Return fresh results","claimId":"miss"}]}.
+Use exactly two distinct short labels (48 characters max). List only the exclusive visible components executed
+on each path in order, each ID once. For a shared continuation omit both stops and set branch.join to its component ID.
+Otherwise name each terminal outcome in stop (100 characters max). Attach both supporting claims to the decision
+in claimIdsByElement. Cite the condition, skipped work and outcome from PR code. Never infer branching from topology
+or actionOrder. Omit branch if uncertain. Use separate slides for independent decisions.
+Only when answering a distinct review question, add "sequence" (two or more messages in proven runtime order,
+each {"from":"component ID","to":"component ID","label":"message","claimId":"participant claim ID"})
+or "transitions" (each {"componentId":"ID","from":"state","to":"state","label":"event","claimId":"component claim ID"}).
+Use visible after-state components and attach each claim via claimIdsByElement. Cite code proving each call,
+return, event and state effect. Do not infer runtime order from actionOrder. Omit uncertain or redundant views.
 One patch applies across all slides. Put each change on the most specific slide that shows it; the app-level slide
-automatically marks affected services from their detail changes. When the input has no map use the prose Block.` + SPECIALIZED_DIAGRAMS_PROCEDURE;
+automatically marks affected services from their detail changes.` + SPECIALIZED_DIAGRAMS_PROCEDURE;

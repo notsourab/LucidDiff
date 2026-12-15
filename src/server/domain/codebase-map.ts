@@ -1,4 +1,4 @@
-import { relationId, type CodebaseMap, type MapChange, type MapComponent, type MapRelation } from "../../shared/codebase-map.js";
+import { relationId, type CodebaseMap, type ExecutionBranch, type MessageStep, type StateTransition, type MapChange, type MapComponent, type MapRelation } from "../../shared/codebase-map.js";
 import { parseCodeReference } from "./explanation.js";
 
 export interface MapGraph {
@@ -188,10 +188,50 @@ export function stableMapGraph(next: MapGraph, previous: CodebaseMap | null): Ma
   };
 }
 
+function isExecutionBranch(value: unknown): value is ExecutionBranch {
+  const branch = record(value);
+  if (!branch || !onlyKeys(branch, ["decision", "paths", "join"]) || !isText(branch.decision)) return false;
+  const { paths, join } = branch;
+  if (join !== undefined && !isText(join)) return false;
+  if (!Array.isArray(paths) || paths.length !== 2) return false;
+  const labels = new Set<string>();
+  const seen = new Set([branch.decision]);
+  if (isText(join)) seen.add(join);
+  if (join === branch.decision) return false;
+  for (const item of paths) {
+    const path = record(item);
+    if (!path || !onlyKeys(path, ["label", "steps", "claimId", "stop"])) return false;
+    const { label, steps, claimId, stop } = path;
+    if (!isText(label) || label.length > 48 || !isText(claimId) || !Array.isArray(steps)) return false;
+    if (join === undefined ? !isText(stop) || stop.length > 100 : stop !== undefined) return false;
+    labels.add(label.trim().toLowerCase());
+    for (const id of steps) {
+      if (!isText(id) || seen.has(id)) return false;
+      seen.add(id);
+    }
+  }
+  return labels.size === 2;
+}
+
+function validSteps(value: unknown, states: true): value is StateTransition[];
+function validSteps(value: unknown, states: false): value is MessageStep[];
+function validSteps(value: unknown, states: boolean) {
+  const keys = ["from", "to", "label", "claimId"];
+  if (states) keys.push("componentId");
+  return Array.isArray(value) && value.length >= (states ? 1 : 2) && value.length <= 60 &&
+    value.every((item) => {
+      const step = record(item);
+      return step && onlyKeys(step, keys) && keys.every((key) => isText(step[key]));
+    });
+}
+
 export function parseDiagramSpec(value: unknown): import("../../shared/codebase-map.js").DiagramSpec | undefined {
   const input = record(value);
-  if (!input || !onlyKeys(input, ["mapCommit", "levelId", "question", "componentIds", "changes", "claimIdsByElement", "actionOrder"])) return undefined;
-  const { mapCommit, levelId, question, componentIds, changes, claimIdsByElement, actionOrder } = input;
+  if (!input || !onlyKeys(input, ["mapCommit", "levelId", "question", "componentIds", "changes", "claimIdsByElement", "actionOrder", "branch", "sequence", "transitions"])) return undefined;
+  const { mapCommit, levelId, question, componentIds, changes, claimIdsByElement, actionOrder, branch } = input;
+  if (branch !== undefined && !isExecutionBranch(branch)) return undefined;
+  if (input.sequence !== undefined && !validSteps(input.sequence, false)) return undefined;
+  if (input.transitions !== undefined && !validSteps(input.transitions, true)) return undefined;
   const claims = record(claimIdsByElement);
   if (typeof mapCommit !== "string" || !/^[a-f\d]{40}$/.test(mapCommit) || (levelId !== null && !isText(levelId))
     || !isText(question) || !Array.isArray(componentIds) || !componentIds.every(isText) || !componentIds.length
@@ -206,6 +246,9 @@ export function parseDiagramSpec(value: unknown): import("../../shared/codebase-
   }
   return {
     mapCommit, levelId, question, componentIds, changes: parsed, claimIdsByElement: Object.fromEntries(associations),
+    ...(branch && { branch }),
+    ...(input.sequence && { sequence: input.sequence }),
+    ...(input.transitions && { transitions: input.transitions }),
     ...(actionOrder !== undefined ? { actionOrder } : {}),
   };
 }

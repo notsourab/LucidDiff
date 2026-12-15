@@ -67,3 +67,33 @@ is {file, commit, startLine, endLine}. A Risk is a claim with severity, challeng
 {id, question, options, answer, explanation}; answer is a zero-based index into options, and explanation is a claim.
 Use unique claim IDs and an empty array for an empty list. Do not calculate Coverage or give an approval verdict.
 `;
+
+export const STANDALONE_DIAGRAMS = `
+## Visual explanation
+
+Generate a focused cited diagram whenever the evidence supports one. Without a matching map, use the
+singular "diagram" field inside each relevant Block. Do not assume a map is needed. If a map is supplied,
+prefer the map-based "diagrams" instructions for covered changes. Never reuse old map IDs from a previous
+revision without the same supplied checkpoint. Use only one diagram format per Block.
+
+For a standalone diagram use this shape, replacing example names and IDs with real evidence:
+{"mode":"change","elements":[
+ {"id":"consumer","label":"Consumer","change":"unchanged","claimIds":["usage"]},
+ {"id":"setting","label":"Resource setting","change":"changed","values":{"before":"Old setting","after":"New setting"},"claimIds":["setting-change"]}
+],"relations":[{"source":"consumer","target":"setting","label":"Uses resource","change":"unchanged","claimIds":["usage"]}]}
+
+Keep labels short. Use local IDs only, no componentId or mapCommit. Every element and relation must cite
+one or more actual claim IDs from that same Block's claims array. Each claim needs real file/line references.
+List relations in action order and use exact element IDs for endpoints. Aim for 2–7 elements. Each change
+is added, removed, unchanged or changed. For changed elements include distinct values.before and values.after
+of at most 22 characters each, grounded in the diff. For Terraform show exactly which resource setting changes
+and what consumes it. Do not imply a plan was applied. Omit values for other elements.
+
+For documentation describing a workflow, create an application-code Block with a singular diagram of
+mode "documented" even if no code changed. Trace the main steps as ordered relations between participants.
+Use change "unchanged" everywhere, no values. Label it as documented behavior, never invent a prior state
+or claim that the PR implements the behavior. Cite the documentation lines for each step.
+
+If the evidence cannot support a useful diagram, omit it and give a short, concrete reason in the optional
+top-level string diagramOmission. Omit diagramOmission whenever any diagram is present.
+`;

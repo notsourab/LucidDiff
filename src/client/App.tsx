@@ -1,3 +1,4 @@
+import { ThemePicker } from "./ThemePicker.js";
 import { OpenFile } from "./OpenFile.tsx";
 import { CodebaseMapView } from "./CodebaseMapView.tsx";
 import { BuilderSettings, ReopenSession, type SessionRevision } from "./Build.tsx";
@@ -150,12 +151,8 @@ function Shell({ header, children }: { header?: ReactNode; children: ReactNode }
     <>
       <header className="top">
         <h1>
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="var(--accent)" />
-            <path d="M4 16Q16 0 28 16Q16 32 4 16Z" fill="none" stroke="white" strokeWidth="2" />
-            <circle cx="16" cy="16" r="4" fill="#c4fff2" />
-          </svg>
-          agentWatch {demo && <span className="demo-badge">Offline demo</span>}
+          <span className="wordmark">Lucid<span>Diff</span></span>
+          {demo && <span className="demo-badge">Offline demo</span>}
         </h1>
         {header && (
           <button
@@ -169,6 +166,7 @@ function Shell({ header, children }: { header?: ReactNode; children: ReactNode }
         )}
         <div className="top-actions" id="workspace-actions" data-open={menu}>
           {header}
+          <ThemePicker />
         </div>
       </header>
       <main>{children}</main>
@@ -379,7 +377,7 @@ function Settings({
         )}
       </div>
       {repos.watchedRepos.length === 0 && (
-        <p className="muted">Point agentWatch at a repo to list its PRs. It reads GitHub with your own gh login.</p>
+        <p className="muted">Point LucidDiff at a repo to list its PRs. It reads GitHub with your own gh login.</p>
       )}
       <ul className="watched">
         {repos.watchedRepos.map((r) => (

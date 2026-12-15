@@ -162,7 +162,7 @@ class SpecializedGitHub extends FakeGitHub implements MapGitHubGateway {
   }
 }
 
-async function fixture(recorded: Case) {
+async function fixture(recorded: Case, map: "matching" | "missing" | "stale" = "matching", respond?: BuilderGateway["build"]) {
   const clone = await mkdtemp(join(tmpdir(), "agentwatch-diagram-fixture-"));
   clones.push(clone);
   await git(clone, "init", "-b", "qa");
@@ -178,12 +178,14 @@ async function fixture(recorded: Case) {
   const head = await git(clone, "rev-parse", "HEAD");
 
   const github = new SpecializedGitHub(recorded, base, head);
+  if (map === "stale") github.getBranchHead = async () => ok(head);
   const builder: BuilderGateway = {
     async buildMap(input) {
       const { components, relations } = graph(recorded, input.commit);
       return { components, relations };
     },
-    async build(input) {
+    async build(input, settings) {
+      if (respond) return respond(input, settings);
       expect(input.map?.commit).toBe(base);
       expect(input.procedure).toContain(recorded.procedure);
       return revision(input, recorded);
@@ -192,7 +194,7 @@ async function fixture(recorded: Case) {
   const app = await startAgentWatch({ github, mapGitHub: github, builder });
   expect((await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" })).status).toBe(201);
   expect((await app.put("/api/settings/builder", { command: ["fake-builder"], clonePaths: { [REPO]: clone } })).status).toBe(200);
-  expect((await app.post(`${repoPath}/map`, {})).status).toBe(200);
+  if (map !== "missing") expect((await app.post(`${repoPath}/map`, {})).status).toBe(200);
   return { app, base, head };
 }
 
@@ -200,3 +202,124 @@ async function git(cwd: string, ...args: string[]) {
   const { stdout } = await exec("git", args, { cwd });
   return stdout.trim();
 }
+
+async function runBuild(app: Awaited<ReturnType<typeof fixture>>["app"], headSha: string, fullRebuild = false) {
+  const path = `${repoPath}/pull-requests/104`;
+  const start = await app.post(`${path}/build`, { headSha, fullRebuild });
+  expect(start.status).toBe(202);
+  await vi.waitFor(
+    async () => {
+      const progress = (await app.get(`${path}/build/${start.body.id}`)).body;
+      expect(progress.state, progress.error).toBe("complete");
+    },
+    { timeout: 3000 },
+  );
+  return (await app.get(`${path}/explanation`)).body;
+}
+
+it.each(["missing", "stale"] as const)("rebuilds file-only Terraform explanations with a %s map", async (map) => {
+  const example = cases[0]!;
+  const seen: BuildInput[] = [];
+  const { app, head } = await fixture(example, map, async (input) => {
+    seen.push(input);
+    const result = revision(input, example);
+    const block = result.blocks[0]!;
+    delete block.diagrams;
+    if (input.revisionNumber === 1) result.diagramOmission = "The consumer is unknown.";
+    else
+      block.diagram = {
+        mode: "change",
+        elements: [
+          {
+            id: "db",
+            label: "Instance",
+            change: "changed",
+            values: { before: "db.r6g.large", after: "db.r6g.xlarge" },
+            claimIds: ["outcome"],
+          },
+          { id: "worker", label: "Consumer", change: "unchanged", claimIds: ["outcome"] },
+        ],
+        relations: [{ source: "worker", target: "db", label: "Reads", change: "unchanged", claimIds: ["outcome"] }],
+      };
+    return result;
+  });
+  const first = await runBuild(app, head);
+  expect(first.check.fileOverview[0].nodes[0].claimIds).toContain("outcome");
+  expect(first.explanation.revisions[0].diagramOmission).toContain("unknown");
+  expect((await app.get(`${repoPath}/pull-requests/104/build-estimate`)).body.skip).toBe(true);
+  expect(seen).toHaveLength(1);
+  const second = await runBuild(app, head, true);
+  expect(seen[1]?.map).toBeUndefined();
+  expect(seen[1]?.previousRevision).toBeNull();
+  expect(seen[1]?.procedure).toContain('mode "documented"');
+  expect(second.checks[0].fileOverview).toEqual(first.check.fileOverview);
+  expect(second.check.fileOverview).toBeUndefined();
+  const slide = second.check.diagrams[0].slides[0];
+  expect(slide.nodes[0]).toMatchObject({
+    values: { before: "db.r6g.large", after: "db.r6g.xlarge" },
+    references: [source(example.path, head)],
+  });
+  expect(slide.edges[0].claimIds).toEqual(["outcome"]);
+  const opened = await app.post("/api/explanations/open", second.explanation);
+  expect(opened.body.check.diagrams).toEqual(second.check.diagrams);
+});
+
+it("keeps the order of cited documentation steps without implying runtime changes", async () => {
+  const example: Case = {
+    ...cases[0]!,
+    path: "guide.md",
+    kind: "application-code",
+    before: "# Guide\n",
+    after: "Browser to service to session\n",
+    claim: "The guide describes sign-on.",
+  };
+  const { app, head } = await fixture(example, "missing", async (input) => {
+    const result = revision(input, example);
+    const block = result.blocks[0]!;
+    delete block.diagrams;
+    block.diagram = {
+      mode: "documented",
+      elements: ["browser", "service", "session"].map((id) => ({
+        id,
+        label: id,
+        change: "unchanged",
+        claimIds: ["outcome"],
+      })),
+      relations: [
+        { source: "browser", target: "service", label: "Hand off", change: "unchanged", claimIds: ["outcome"] },
+        { source: "service", target: "session", label: "Open session", change: "unchanged", claimIds: ["outcome"] },
+      ],
+    };
+    return result;
+  });
+  const result = await runBuild(app, head);
+  expect(result.check.diagrams[0].slides[0]).toMatchObject({
+    documented: true,
+    edges: [{ label: "Hand off", references: [source(example.path, head)] }, { label: "Open session" }],
+  });
+  const file = result.explanation;
+  const diagram = file.revisions[0].blocks[0].diagram;
+  diagram.elements[0].change = "added";
+  expect((await app.post("/api/explanations/open", file)).body.check.passed).toBe(false);
+  diagram.elements[0].change = "unchanged";
+  diagram.relations[1].claimIds = [];
+  expect((await app.post("/api/explanations/open", file)).body.check.passed).toBe(false);
+});
+
+it("rejects a builder that reuses a stale map checkpoint", async () => {
+  const example = cases[0]!;
+  const { app, head } = await fixture(example, "stale", async (input) => {
+    const result = revision(input, example);
+    result.blocks[0]!.diagrams![0]!.mapCommit = input.pullRequest.headSha;
+    return result;
+  });
+  const path = `${repoPath}/pull-requests/104`;
+  const start = await app.post(`${path}/build`, { headSha: head });
+  await vi.waitFor(
+    async () => {
+      const progress = (await app.get(`${path}/build/${start.body.id}`)).body;
+      expect(progress.error).toContain("outside this PR’s base commit");
+    },
+    { timeout: 3000 },
+  );
+});

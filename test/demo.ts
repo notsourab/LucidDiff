@@ -236,15 +236,36 @@ function explanation(input: BuildInput): Revision {
   result.blocks.push({
     kind: "application-code", title: "Cohort-aware search", question: "Where does the cohort enter the request path, and which step can skip it?",
     claims: [
-      { id: "route", text: "The route reads the cohort and passes it to the learner query after its cache check.", references: [routeSource] },
+      { id: "route", text: "The route reads the cohort and passes it to the learner query after a cache miss, then returns the results.", references: [routeSource, querySource] },
       { id: "filter", text: "The cohort reader trims a string value, falling back to unfiltered search for an empty value.", references: [filterSource] },
       { id: "query", text: "The learner query filters by cohort when one was supplied.", references: [querySource] },
+      { id: "fill", text: "With an empty cache, searching for Zo in 2026 stores Zoe under Zo. A later hit returns without writing.",
+        references: [reference(SEARCH, pr.headSha, 4, 12), querySource, reference(DB, pr.headSha, 1, 3)] },
       { id: "cache-context", text: "A cache hit returns before the cohort reader runs.", references: [cacheSource] },
       { id: "test", text: "The new test covers the first search for one cohort. It does not exercise two cohort requests sharing the cache.", references: [reference(TEST, pr.headSha, 1, 4)] },
     ],
     diagrams: [{
       mapCommit: pr.baseSha, levelId: API, question: "Where does the cohort enter the request path, and which step can skip it?",
       componentIds: [ROUTE, QUERY, FILTER, CACHE, STORE],
+      sequence: [
+        { from: ROUTE, to: CACHE, label: "“Zo” · 2026 — miss", claimId: "fill" },
+        { from: ROUTE, to: FILTER, label: "Read cohort 2026", claimId: "filter" },
+        { from: ROUTE, to: QUERY, label: "Search for “Zo” in 2026", claimId: "query" },
+        { from: ROUTE, to: CACHE, label: "Store Zoe under “Zo”", claimId: "fill" },
+        { from: ROUTE, to: CACHE, label: "“Zo” · 2027 — same key", claimId: "cache-context" },
+        { from: CACHE, to: ROUTE, label: "Return Zoe before reading 2027", claimId: "fill" },
+      ],
+      transitions: [
+        { componentId: CACHE, from: "Empty", to: "“Zo” → Zoe", label: "2026 · miss and store", claimId: "fill" },
+        { componentId: CACHE, from: "“Zo” → Zoe", to: "“Zo” → Zoe", label: "2027 · hit", claimId: "fill" },
+      ],
+      branch: {
+        decision: CACHE,
+        paths: [
+          { label: "Cache hit", steps: [], stop: "Return cached results", claimId: "cache-context" },
+          { label: "Cache miss", steps: [FILTER, QUERY, STORE], stop: "Return fresh results", claimId: "route" },
+        ],
+      },
       actionOrder: [
         relationId({ sourceId: ROUTE, targetId: CACHE, kind: "reads" }),
         relationId(readCohort),
@@ -259,7 +280,7 @@ function explanation(input: BuildInput): Revision {
         { kind: "remove-relation", relation: oldSearchCall },
         { kind: "add-relation", relation: newSearchCall },
       ],
-      claimIdsByElement: { [ROUTE]: ["route"], [QUERY]: ["query"], [FILTER]: ["filter"], [CACHE]: ["cache-context"],
+      claimIdsByElement: { [ROUTE]: ["route"], [QUERY]: ["query"], [FILTER]: ["filter"], [CACHE]: ["cache-context", "route", "fill"],
         [relationId(readCohort)]: ["route"], [relationId(newSearchCall)]: ["route"] },
     }],
   });
@@ -313,7 +334,7 @@ function detail(base: string, head: string, branch: string, description: string,
 
 async function setup(clone: string) {
   await git("git", ["init", "-b", "qa"], { cwd: clone });
-  await git("git", ["config", "user.name", "agentWatch demo"], { cwd: clone });
+  await git("git", ["config", "user.name", "LucidDiff demo"], { cwd: clone });
   await git("git", ["config", "user.email", "demo@example.invalid"], { cwd: clone });
   const base = await commit(clone, baseFiles, "Synthetic Base branch");
   await git("git", ["switch", "-c", "cohort"], { cwd: clone });
@@ -370,7 +391,7 @@ async function setup(clone: string) {
   ensure(await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" }), 201);
   ensure(await app.put("/api/settings/builder", { preset: "custom", command: ["synthetic-demo-builder"], clonePaths: { [REPO]: clone } }), 200);
   ensure(await app.post(`${PATH}/map`, {}), 200);
-  await Promise.all([seed(app, 101, search), seed(app, 104, infrastructure)]);
+  await Promise.all([seed(app, 101, search, base), seed(app, 104, infrastructure, base)]);
 
   // The carried PR is merged into qa, then available from the open promotion PR.
   searchPR.state = "merged";
@@ -389,7 +410,7 @@ function ensure(response: ApiResponse, status: number): ApiResponse {
   return response;
 }
 
-async function seed(app: TestAgentWatch, pr: number, headSha: string) {
+async function seed(app: TestAgentWatch, pr: number, headSha: string, base: string) {
   const path = `${PATH}/pull-requests/${pr}`;
   const estimate = ensure(await app.get(`${path}/build-estimate`), 200);
   if (estimate.body.headSha !== headSha) throw new Error(`Synthetic PR #${pr} estimate used the wrong head.`);
@@ -399,6 +420,31 @@ async function seed(app: TestAgentWatch, pr: number, headSha: string) {
     if (progress.body.state === "complete") {
       const view = ensure(await app.get(`${path}/explanation`), 200);
       if (!view.body.check?.passed || !view.body.check.diagrams?.length) throw new Error(`Synthetic PR #${pr} is missing a Checked slide.`);
+      const slides = view.body.check.diagrams[0].slides;
+      const slide = slides[0];
+      if (pr === 101 && (!slide.branch || slide.sequence?.length !== 6 || slide.transitions?.length !== 2)) {
+        throw new Error("The cache example is missing a diagram perspective.");
+      }
+      if (pr === 104 && (slides.length !== 1 || slide.branch || slide.sequence || slide.transitions)) {
+        throw new Error("The deployment example should have a single view.");
+      }
+      const revision: Revision = view.body.explanation.revisions[0];
+      if (pr === 101 && process.argv.includes("--landing-fixture")) {
+        const fixture = {
+          revision,
+          check: view.body.check,
+          files: { [base]: baseFiles, [headSha]: searchFiles },
+        };
+        const header = `// Generated by npm run demo -- --landing-fixture
+import type { Revision, RevisionCheck } from "../shared/explanation.js";
+
+export const fixture: {
+  revision: Revision;
+  check: RevisionCheck & { revision: number };
+  files: Record<string, Record<string, string>>;
+} = `;
+        await writeFile("src/client/cache-review.ts", header + JSON.stringify(fixture, null, 2) + ";\n");
+      }
       const quiz = view.body.explanation.revisions[0].quiz;
       if (quiz.length !== (pr === 101 ? 5 : 4)) throw new Error(`Incomplete Quiz for synthetic PR #${pr}.`);
       if (process.argv.includes("--smoke")) {
@@ -417,12 +463,12 @@ async function seed(app: TestAgentWatch, pr: number, headSha: string) {
   throw new Error(`Synthetic PR #${pr} Build timed out.`);
 }
 
-const clone = await mkdtemp(join(tmpdir(), "agentwatch-demo-"));
+const clone = await mkdtemp(join(tmpdir(), "luciddiff-demo-"));
 try {
   const app = await setup(clone);
   console.log(`Synthetic offline demo at ${app.url}/?demo`);
   console.log("Open #104 for the deployment slide and #103 for a promotion carrying #101. The learner-search slide is also in Merged.");
-  if (!process.argv.includes("--smoke")) {
+  if (!process.argv.includes("--smoke") && !process.argv.includes("--landing-fixture")) {
     console.log("Press Ctrl+C to stop.");
     await new Promise<void>((done) => {
       process.once("SIGINT", done);

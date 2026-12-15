@@ -26,6 +26,7 @@ type Reading = {
   explanation: ExplanationFile | null;
   coverage: Coverage | null;
 };
+export const SampleFiles = createContext<Record<string, Record<string, string>> | null>(null);
 const Verdicts = createContext<RevisionCheck["claims"]>([]);
 const labels = { "application-code": "Application code", infrastructure: "Infrastructure", "data-flow": "Data flow" };
 
@@ -200,10 +201,22 @@ export function VisualExplanation({
   return (
     <>
       {takeaway}
+      {!diagrams.length && (
+        <div className="file-fallback">
+          <strong>File overview</strong>
+          <p>This revision has no diagram. {revision.diagramOmission?.trim()}</p>
+          <p>
+            Select a file to inspect available citations. Refresh reuses a saved revision at the same commit. To request
+            a new diagram, open the PR’s revision controls and choose Full rebuild.
+          </p>
+        </div>
+      )}
       <ChangeDiagram
         slides={slides}
         repo={repo}
         renderClaim={(id) => claims.get(id)}
+        claimEvidence={(id) => revision.blocks.flatMap((block) =>
+          block.claims.find((claim) => claim.id === id)?.references ?? [])}
         renderSource={(source) => <Snippet path={path} source={source} expanded />}
       />
     </>
@@ -234,30 +247,7 @@ export function RevisionView({
           {claims(r.outOfScope)}
         </section>
       )}
-      {!!r.risks.length && (
-        <section className="review-risks">
-          <h3>What to watch for</h3>
-          {(["high", "medium", "low"] as const).flatMap((level) =>
-            r.risks
-              .filter((risk) => risk.severity === level)
-              .map((risk) => (
-                <details className={"risk " + level} key={risk.id} open={level === "high"}>
-                  <summary>
-                    <span className="tier">{level} risk</span>
-                    {risk.text}
-                  </summary>
-                  {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
-                  {risk.reviewLimit && (
-                    <p>
-                      <b>Review cannot establish</b> · {risk.reviewLimit}
-                    </p>
-                  )}
-                  <Sources path={path} claim={risk} />
-                </details>
-              )),
-          )}
-        </section>
-      )}
+      <ReviewRisks path={path} risks={r.risks} />
       {r.uncertainty.length > 0 && (
         <section>
           <h3>Still unclear</h3>
@@ -364,20 +354,62 @@ export function RevisionView({
           ))}
         </section>
       )}
-      {!!r.quiz.length && (
-        <section>
-          <Quiz
-            items={r.quiz}
-            evidence={(claim) => (
-              <>
-                <p>{claim.text}</p>
-                <Sources path={path} claim={claim} expanded />
-              </>
-            )}
-          />
-        </section>
-      )}
+      <ReviewQuiz path={path} items={r.quiz} />
     </Verdicts.Provider>
+  );
+}
+
+export function ReviewRisks({ path, risks, expanded = false }: {
+  path: string;
+  risks: Revision["risks"];
+  expanded?: boolean;
+}) {
+  if (!risks.length) return null;
+  return (
+    <section className="review-risks">
+      <h3>What to watch for</h3>
+      {(["high", "medium", "low"] as const).flatMap((level) =>
+        risks
+          .filter((risk) => risk.severity === level)
+          .map((risk) => (
+            <details className={"risk " + level} key={risk.id} open={level === "high"}>
+              <summary>
+                <span className="tier">{level} risk</span>
+                {risk.text}
+              </summary>
+              {level === "high" && <p className="meta">{risk.challenged ? "Challenged" : "Not challenged"}</p>}
+              {risk.reviewLimit && (
+                <p>
+                  <b>Review cannot establish</b> · {risk.reviewLimit}
+                </p>
+              )}
+              <Sources path={path} claim={risk} expanded={expanded} />
+            </details>
+          )),
+      )}
+    </section>
+  );
+}
+
+export function ReviewQuiz({ path, items, expanded = false }: {
+  path: string;
+  items: Revision["quiz"];
+  expanded?: boolean;
+}) {
+  if (!items.length) return null;
+  return (
+    <section>
+      <Quiz
+        items={items}
+        expanded={expanded}
+        evidence={(claim) => (
+          <>
+            <p>{claim.text}</p>
+            <Sources path={path} claim={claim} expanded />
+          </>
+        )}
+      />
+    </section>
   );
 }
 
@@ -403,7 +435,10 @@ function Snippet({ path, source, expanded }: { path: string; source: CodeReferen
 
 function Citation({ path, source, expanded }: { path: string; source: CodeReference; expanded: boolean }) {
   const [open, toggle] = useState(expanded);
-  const [code, show] = useState<string>();
+  const files = useContext(SampleFiles);
+  const [code, show] = useState<string | undefined>(() =>
+    files?.[source.commit]?.[source.file]?.split("\n").slice(source.startLine - 1, source.endLine).join("\n")
+  );
   const [error, fail] = useState("");
   const query = new URLSearchParams({
     file: source.file,
@@ -414,6 +449,10 @@ function Citation({ path, source, expanded }: { path: string; source: CodeRefere
   const url = path + "/code?" + query;
   useEffect(() => {
     if (!open || code !== undefined) return;
+    if (files) {
+      fail("This excerpt is unavailable in the offline demo.");
+      return;
+    }
     let current = true;
     call<{ text: string }>("GET", url).then(
       (result) => current && show(result.text),
@@ -422,7 +461,7 @@ function Citation({ path, source, expanded }: { path: string; source: CodeRefere
     return () => {
       current = false;
     };
-  }, [url, open, code]);
+  }, [url, open, code, files]);
   return (
     <details className="source" open={open} onToggle={(e) => toggle(e.currentTarget.open)}>
       <summary>

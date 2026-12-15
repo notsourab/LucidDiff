@@ -30,6 +30,7 @@ export interface DiagramElement {
   change: ChangeMark;
   claimIds: string[];
   componentId?: string;
+  values?: { before: string; after: string };
 }
 
 export interface DiagramRelation {
@@ -41,6 +42,7 @@ export interface DiagramRelation {
 }
 
 export interface Diagram {
+  mode?: "documented" | "change";
   elements: DiagramElement[];
   relations: DiagramRelation[];
 }
@@ -80,6 +82,7 @@ export interface Revision {
   uncertainty: Claim[];
   risks: Risk[];
   blocks: Block[];
+  diagramOmission?: string;
   unappliedSuggestions: { count: number; links: string[] };
   quiz: QuizQuestion[];
 }
