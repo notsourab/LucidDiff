@@ -1,8 +1,8 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// The client is served by the agentWatch process in production. In development,
-// run `npm start -- --no-open` and `npm run dev:client`; Vite proxies the API.
+// The local process serves dist/client. Vercel publishes that same build; see docs/hosting.md.
+// In development, run `npm start -- --no-open` and `npm run dev:client`; Vite proxies the API.
 export default defineConfig({
   root: "src/client",
   plugins: [react()],

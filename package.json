@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "vite build && node node_modules/typescript/bin/tsc -p tsconfig.server.json",
+    "build:site": "vite build",
     "start": "node dist/server/cli.js",
     "dev:client": "vite",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.server.json --noEmit && node node_modules/typescript/bin/tsc -p tsconfig.client.json && node node_modules/typescript/bin/tsc -p tsconfig.test.json",

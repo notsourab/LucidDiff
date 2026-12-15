@@ -43,7 +43,7 @@ The Builder can draw a diagram from cited claims alone. It prefers a Codebase ma
 
 Existing installations can keep using `$AGENTWATCH_HOME` when `$LUCIDDIFF_HOME` is unset. If neither is set and `~/.luciddiff` does not exist, LucidDiff reuses an existing `~/.agentwatch` directory.
 
-Run `npm link` if you want the `luciddiff` command on your PATH. The landing page is at the local root URL. The CLI opens `/workspace` directly. The normal CLI starts on `http://127.0.0.1:4317` (or a free port) and opens the browser. Press Ctrl+C to stop it.
+Run `npm link` if you want the `luciddiff` command on your PATH. The landing page is at the local root URL. The same page is published at [luciddiff.sourab.tech](https://luciddiff.sourab.tech/); see [Hosting](docs/hosting.md). The CLI opens `/workspace` directly. The normal CLI starts on `http://127.0.0.1:4317` (or a free port) and opens the browser. Press Ctrl+C to stop it.
 
 See the [review notes and PR order](docs/prototype-review.md), [file format](docs/explanation-file-v1.md), [evaluation procedure](evaluation/README.md), [glossary](GLOSSARY.md) and [architecture decisions](docs/adr/).
 
