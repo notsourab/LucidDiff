@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ReviewQuiz, ReviewRisks, SampleFiles, VisualExplanation } from "./Reader.tsx";
 import { fixture } from "./cache-review.js";
+import { isLoopbackHost } from "./loopback.js";
 import { schemeNames, schemes, theme, type Scheme } from "./themes.js";
 import "./landing.css";
 
@@ -232,7 +233,7 @@ export function Landing() {
         <p>After installation, sign in to the <a href="https://cli.github.com/">GitHub CLI</a> with <code>gh auth login</code>. Run <code>luciddiff</code>, add a repository, and <a href={repo + "/blob/HEAD/docs/builder-presets.md"}>choose a builder</a>.</p>
         <p>Your provider may receive code, issue details, and review evidence during a build.</p>
         <p>To try the sample PRs without signing in, run <code>npm run demo</code> from the LucidDiff directory.</p>
-        <a href="/workspace">Open local workspace</a>
+        {isLoopbackHost(location.hostname) && <a href="/workspace">Open local workspace</a>}
       </div>
       <div className="ld-terminal">
         <div>Terminal <button onClick={copyCommands} aria-live="polite">{copy}</button></div>
