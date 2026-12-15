@@ -35,7 +35,9 @@ npm run build
 npm start
 ```
 
-Add a Watched repo and its Base branch (for example, `qa`). Open and merged PRs use your existing GitHub access. Drafts are excluded from the review queue. Approval stays on GitHub.
+Add a Watched repo and its Base branch (for example, `qa`). Open and merged PRs use your existing GitHub access. Drafts are excluded from the review queue. LucidDiff has no controls to approve or merge PRs. Use the GitHub link for those actions.
+
+Filter PRs by Explanation status to find reviews that need an update. If you switch PRs or reload the tab during a Build, reopen the PR to see progress while the local server is still running. Previously verified Explanations can appear from the local cache while LucidDiff refreshes GitHub details.
 
 Choose a [Builder preset](docs/builder-presets.md) in Settings. Use a signed-in Codex or Claude Code CLI, or a trusted executable. You can supply a local clone. Builds use temporary worktrees. Your chosen provider can receive repository contents, Issue and PR context, and review evidence. Use a provider approved for that data. Review exported files before sharing since descriptions and generated text can include private information.
 
@@ -57,6 +59,8 @@ See the [review notes and PR order](docs/prototype-review.md), [file format](doc
 LucidDiff only listens on `127.0.0.1`. It answers only requests addressed to its own host name and origin, so other web pages can't use it to read GitHub as you.
 
 ## Develop
+
+GitHub Actions runs type checks, tests with server coverage, and the offline demo on Node.js 22.13.0 and 26.x for pull requests and pushes to `main`. The demo builds both the client and server. CI uses synthetic data and requires no Builder login.
 
 ```bash
 npm test            # API tests against a fake GitHub

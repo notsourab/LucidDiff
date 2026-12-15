@@ -30,7 +30,7 @@ Each draft targets the preceding branch so reviewers see just its changes. Start
 - The local app uses the first accessible linked GitHub Issue in the same repository, preferring closing references. It falls back to the PR description. The Builder flags mixed purposes. Unresolved, current review threads with suggestion fences are a proxy for unapplied suggestions.
 - Coverage measures changed files with citations. A reference can also point to surrounding code. Neither Coverage nor a successful Challenge guarantees semantic accuracy.
 - Estimates are approximate. Use Full rebuild to force a new Revision at the same commit. Configure only trusted commands and review the selected provider before building private code.
-- Maps advance through consecutive locally available Checked changes. A gap leaves the map behind until a rebuild. Diagrams require a matching checkpoint. A full rebuild of the map does not reconstruct all historical PRs.
+- Maps advance through consecutive locally available Checked changes. A gap leaves the map behind until a rebuild. Only diagrams that use the map require a matching checkpoint. Standalone diagrams use cited Claims. A full rebuild of the map does not reconstruct all historical PRs.
 - The reader supports the earlier v0 draft described in the [format notes](explanation-file-v1.md). It keeps up to 12 open previews in memory. Imported snapshots and generated prose can contain sensitive material.
 
 ## Verification and open questions

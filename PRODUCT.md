@@ -27,7 +27,7 @@ A Reviewer opens a PR in a local browser and follows the change at their own pac
 - The local API listens on loopback and uses the Teammate's GitHub CLI access. A selected Builder may send code, Issue details and review evidence to its provider.
 - Coverage measures which changed files the Explanation accounts for. A covered file can still need human review.
 - A Check verifies structure and citations. A claim can cite real lines and still be wrong. A failed new Revision is withheld. An imported Explanation file can show failed claims with those failures marked.
-- Architecture diagrams require a Codebase map matching the PR base commit. Changed files and available citations remain useful without a diagram.
+- The Builder prefers a Codebase map matching the PR base commit. It can also draw a standalone diagram from cited Claims. When evidence is insufficient, the reader shows changed files and available citations.
 - Use [GLOSSARY.md](GLOSSARY.md) for domain terms and [architecture decisions](docs/adr/) for implementation constraints.
 
 ## Evidence on Hand
