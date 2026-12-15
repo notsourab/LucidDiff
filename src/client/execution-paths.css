@@ -1,0 +1,128 @@
+.execution {
+  --wire: var(--accent);
+  padding: 1rem 1.25rem 1.5rem;
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+.execution-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.execution-root, .execution-join, .execution-steps, .execution-lane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.execution-part {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem .6rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: min(9rem, 100%);
+  padding: .5rem 1rem;
+  border-color: var(--outline);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.execution-part small { text-transform: capitalize; font-size: .76rem; font-weight: 650; }
+.execution-part[data-change="added"] { background: var(--added-fill); border-color: var(--added); }
+.execution-part[data-change="added"] small { color: var(--added); }
+.execution-part[data-change="changed"] { background: var(--changed-fill); border-color: var(--changed); }
+.execution-part[data-change="changed"] small { color: var(--changed); }
+.execution-value { flex-basis: 100%; color: var(--changed); font-size: .84rem; }
+.execution-root::after, .execution-join::before, .execution-step::before, .execution-stop::before {
+  content: "";
+  width: 2px;
+  height: 1rem;
+  background: var(--wire);
+}
+.execution-root::after {
+  width: .8rem;
+  height: .8rem;
+  margin: .35rem 0 .15rem;
+  transform: rotate(45deg);
+}
+.execution-fork { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.execution-lane { position: relative; padding: 1.25rem .5rem 0; min-width: 0; }
+.execution-lane::before, .execution:has(.execution-join) .execution-lane::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 1.25rem;
+  border-top: 2px solid var(--wire);
+  border-left: 2px solid var(--wire);
+  border-top-left-radius: 10px;
+}
+.execution-lane:nth-child(2)::before { left: 0; transform: scaleX(-1); }
+.execution-choice {
+  max-width: 100%;
+  border-radius: 1.25rem;
+  font-weight: 650;
+  color: var(--accent);
+  border-color: var(--accent);
+  padding: .35rem 1rem;
+}
+.execution .execution-choice[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+.execution-steps { width: 100%; }
+.execution-step { display: flex; flex-direction: column; align-items: center; width: 100%; position: relative; }
+.execution-step::before { height: 1.15rem; }
+.execution-step::after {
+  content: "";
+  position: absolute;
+  top: .78rem;
+  border: .32rem solid transparent;
+  border-top-color: var(--wire);
+}
+.execution-skip {
+  position: absolute;
+  top: -.65rem;
+  right: .25rem;
+  background: var(--stage);
+  padding-inline: .25rem;
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 600;
+}
+.execution-stop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-weight: 650;
+  max-width: 100%;
+}
+.execution-stop svg { color: var(--wire); }
+.execution-lane[data-inactive="true"] { --wire: var(--outline); }
+.execution-lane[data-inactive="true"] :is(.execution-part,.execution-stop) {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--outline);
+  border-style: dashed;
+}
+.execution-lane[data-inactive="true"] .execution-stop { border: 0; }
+.execution-lane[data-inactive="true"] .execution-part > * { color: inherit; }
+.execution:has(.execution-join) .execution-lane { padding-bottom: 1.25rem; }
+.execution:has(.execution-join) .execution-lane::after {
+  top: auto;
+  bottom: 0;
+  transform: scaleY(-1);
+}
+.execution:has(.execution-join) .execution-lane:nth-child(2)::after { left: 0; transform: scale(-1); }
+.execution:has(.execution-join) .execution-steps::after {
+  content: "";
+  width: 2px;
+  flex: 1;
+  background: var(--wire);
+}
+.execution:has(.execution-join) .execution-steps { flex: 1; }
+.execution-join > span { color: var(--muted); font-size: .8rem; }

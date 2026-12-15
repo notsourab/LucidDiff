@@ -1,11 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Claim, QuizQuestion } from "../shared/explanation.ts";
 
-export function Quiz({ items, evidence }: { items: QuizQuestion[]; evidence: (claim: Claim) => ReactNode }) {
+export function Quiz({ items, evidence, expanded = false }: { expanded?: boolean; items: QuizQuestion[]; evidence: (claim: Claim) => ReactNode }) {
   const namespace = useId();
   const [answers, answer] = useState<Record<number, number>>({});
   return (
-    <details className="quiz">
+    <details className="quiz" open={expanded}>
       <summary>
         Quiz{" "}
         <small>

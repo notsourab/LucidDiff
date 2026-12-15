@@ -71,6 +71,20 @@ function items(revision: Revision): Map<string, Item> {
       const prefix = `${index}-slide-${slide}`;
       add(prefix, "Diagram", [diagram.question, diagram.levelId ?? "Services", diagram.mapCommit.slice(0, 7),
         ...diagram.componentIds].join("\n"));
+      for (const kind of ["sequence", "transitions"] as const) {
+        for (const [i, step] of (diagram[kind] ?? []).entries()) {
+          add(`${prefix}-${kind}-${i}`, "Diagram",
+            [kind, "componentId" in step ? step.componentId : "", step.from, step.label, step.to].filter(Boolean).join(" → "),
+            block.claims.find(claim => claim.id === step.claimId)?.references);
+        }
+      }
+      if (diagram.branch) {
+        const { decision, paths, join } = diagram.branch;
+        for (const [i, path] of paths.entries()) {
+          add(`${prefix}-path-${i}`, "Diagram", [decision, path.label, ...path.steps, path.stop ?? join].join(" → "),
+            block.claims.find((claim) => claim.id === path.claimId)?.references);
+        }
+      }
       for (const [i, change] of diagram.changes.entries()) {
         const id = `${prefix}-change-${i}`;
         switch (change.kind) {

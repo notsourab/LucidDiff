@@ -8,6 +8,7 @@ import type { PullRequestDetail } from "../src/server/domain/github.js";
 import type { BuildInput, BuilderGateway } from "../src/server/gateways/builder.gateway.js";
 import type { MapGitHubGateway } from "../src/server/gateways/map-github.gateway.js";
 import { err, ok } from "../src/server/lib/result.js";
+import { parseDiagramSpec } from "../src/server/domain/codebase-map.js";
 import { relationId, type MapComponent, type MapMerge } from "../src/shared/codebase-map.js";
 import type { Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
@@ -190,6 +191,58 @@ it("derives before–after application slides at app and service levels from a s
   const opened = await app.post("/api/explanations/open", file.body);
   expect(opened.body.check.passed).toBe(true);
   expect(opened.body.check.diagrams[0].slides[1].actionOrder).toEqual(actionOrder);
+  const branched = structuredClone(file.body);
+  const spec = branched.revisions[0].blocks[0].diagrams[1];
+  const branch = {
+    decision: SEARCH_ID,
+    paths: [
+      { label: "Hit", steps: [], stop: "Return", claimId: "change" },
+      { label: "Miss", steps: [MODERN_ID], stop: "Return page", claimId: "change" },
+    ],
+  };
+  spec.branch = branch;
+  spec.sequence = [
+    { from: SEARCH_ID, to: MODERN_ID, label: "Request", claimId: "change" },
+    { from: MODERN_ID, to: SEARCH_ID, label: "Return", claimId: "change" },
+  ];
+  spec.transitions = [
+    { componentId: SEARCH_ID, from: "Waiting", to: "Ready", label: "Return", claimId: "change" },
+  ];
+  const reopened = await app.post("/api/explanations/open", branched);
+  expect(reopened.body.check.diagrams[0].slides[1].branch).toEqual(branch);
+  expect(reopened.body.check.diagrams[0].slides[1]).toMatchObject({
+    sequence: spec.sequence, transitions: spec.transitions,
+  });
+  expect(parseDiagramSpec({ ...spec, sequence: spec.sequence.slice(1) })).toBeUndefined();
+  expect(parseDiagramSpec({ ...spec, transitions: [{ ...spec.transitions[0], label: "" }] })).toBeUndefined();
+  for (const [kind, replacement, problem] of [
+    ["sequence", { to: LEGACY_ID }, "participant claim"],
+    ["sequence", { claimId: "missing" }, "participant claim"],
+    ["transitions", { componentId: LEGACY_ID }, "transition must cite"],
+    ["transitions", { claimId: "missing" }, "transition must cite"],
+  ] as const) {
+    const invalid = structuredClone(branched);
+    Object.assign(invalid.revisions[0].blocks[0].diagrams[1][kind][0], replacement);
+    const checked = await app.post(`${PR}/explanation/check`, invalid);
+    expect(checked.body).toMatchObject({
+      passed: false, checks: [{ problems: expect.arrayContaining([expect.stringContaining(problem)]) }],
+    });
+  }
+  const rejoin = { ...branch, join: WORKER_ID, paths: branch.paths.map(({ stop, ...path }) => path) };
+  expect(parseDiagramSpec({ ...spec, branch: rejoin })?.branch).toEqual(rejoin);
+  expect(parseDiagramSpec({ ...spec, branch: { ...branch, join: WORKER_ID } })).toBeUndefined();
+  expect(parseDiagramSpec({ ...spec, branch: { ...branch, paths: [branch.paths[1], branch.paths[1]] } })).toBeUndefined();
+  for (const [replacement, problem] of [
+    [{ steps: [LEGACY_ID] }, "outside the after-state"],
+    [{ claimId: "missing" }, "cite a claim"],
+  ] as const) {
+    const invalid = structuredClone(branched);
+    Object.assign(invalid.revisions[0].blocks[0].diagrams[1].branch.paths[0], replacement);
+    const checked = await app.post(`${PR}/explanation/check`, invalid);
+    expect(checked.body).toMatchObject({
+      passed: false, checks: [{ problems: expect.arrayContaining([expect.stringContaining(problem)]) }],
+    });
+  }
   for (const [invalidOrder, problem] of [
     [[relationId(workerCall)], "outside its slide"],
     [[actionOrder[0], actionOrder[0]], "repeats a relation"],
