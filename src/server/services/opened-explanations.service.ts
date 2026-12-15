@@ -37,7 +37,7 @@ export class OpenedExplanationsService {
     const importId = randomUUID();
     const pr = await this.github.getPullRequest(repository, number);
     const pullRequest = pr.ok ? pr.value : null;
-    const checked = pullRequest ? await this.explanations.checkRevisions(repository, pullRequest, explanation) : null;
+    const checked = pullRequest ? await this.explanations.checkRevisions(repository, pullRequest, explanation, true) : null;
     const checks = checked?.ok ? checked.value : [];
     const check = checks.at(-1) ?? null;
     const view: OpenedExplanation = {
@@ -62,7 +62,7 @@ export class OpenedExplanationsService {
       try {
         await this.files.saveIfMissing(explanation);
       } catch {
-        view.warning = "The checked file is open. agentWatch could not save a local copy.";
+        view.warning = "The checked file is open. LucidDiff could not save a local copy.";
       }
     }
 

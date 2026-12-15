@@ -1,0 +1,588 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T16:47:47.662Z",
+  "title": "Design System: LucidDiff",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "canonical": "#fdf6e3",
+        "role": "neutral",
+        "displayName": "bg",
+        "tonalRamp": [
+          "oklch(15% 0.0065 90.1)",
+          "oklch(27% 0.0143 90.1)",
+          "oklch(39% 0.0221 90.1)",
+          "oklch(51% 0.0261 90.1)",
+          "oklch(63% 0.0245 90.1)",
+          "oklch(75% 0.0188 90.1)",
+          "oklch(87% 0.0094 90.1)",
+          "oklch(95% 0.0031 90.1)"
+        ]
+      },
+      "surface": {
+        "canonical": "#fefbf2",
+        "role": "neutral",
+        "displayName": "surface",
+        "tonalRamp": [
+          "oklch(15% 0.0031 91.5)",
+          "oklch(27% 0.0068 91.5)",
+          "oklch(39% 0.0104 91.5)",
+          "oklch(51% 0.0123 91.5)",
+          "oklch(63% 0.0115 91.5)",
+          "oklch(75% 0.0088 91.5)",
+          "oklch(87% 0.0044 91.5)",
+          "oklch(95% 0.0015 91.5)"
+        ]
+      },
+      "text": {
+        "canonical": "#3d4a4f",
+        "role": "neutral",
+        "displayName": "text",
+        "tonalRamp": [
+          "oklch(15% 0.0047 223.1)",
+          "oklch(27% 0.0103 223.1)",
+          "oklch(39% 0.0159 223.1)",
+          "oklch(51% 0.0187 223.1)",
+          "oklch(63% 0.0175 223.1)",
+          "oklch(75% 0.0134 223.1)",
+          "oklch(87% 0.0067 223.1)",
+          "oklch(95% 0.0022 223.1)"
+        ]
+      },
+      "muted": {
+        "canonical": "#5f6562",
+        "role": "neutral",
+        "displayName": "muted",
+        "tonalRamp": [
+          "oklch(15% 0.0022 164.7)",
+          "oklch(27% 0.0048 164.7)",
+          "oklch(39% 0.0075 164.7)",
+          "oklch(51% 0.0088 164.7)",
+          "oklch(63% 0.0083 164.7)",
+          "oklch(75% 0.0063 164.7)",
+          "oklch(87% 0.0032 164.7)",
+          "oklch(95% 0.0011 164.7)"
+        ]
+      },
+      "stage": {
+        "canonical": "#f8f2e0",
+        "role": "neutral",
+        "displayName": "stage",
+        "tonalRamp": [
+          "oklch(15% 0.0061 91.6)",
+          "oklch(27% 0.0135 91.6)",
+          "oklch(39% 0.0209 91.6)",
+          "oklch(51% 0.0246 91.6)",
+          "oklch(63% 0.0231 91.6)",
+          "oklch(75% 0.0177 91.6)",
+          "oklch(87% 0.0088 91.6)",
+          "oklch(95% 0.0029 91.6)"
+        ]
+      },
+      "current": {
+        "canonical": "#dbe5e0",
+        "role": "neutral",
+        "displayName": "current",
+        "tonalRamp": [
+          "oklch(15% 0.0032 164.8)",
+          "oklch(27% 0.0069 164.8)",
+          "oklch(39% 0.0107 164.8)",
+          "oklch(51% 0.0126 164.8)",
+          "oklch(63% 0.0119 164.8)",
+          "oklch(75% 0.0091 164.8)",
+          "oklch(87% 0.0045 164.8)",
+          "oklch(95% 0.0015 164.8)"
+        ]
+      },
+      "accent": {
+        "canonical": "#1c679b",
+        "role": "primary",
+        "displayName": "accent",
+        "tonalRamp": [
+          "oklch(15% 0.0273 244.2)",
+          "oklch(27% 0.0600 244.2)",
+          "oklch(39% 0.0927 244.2)",
+          "oklch(51% 0.1090 244.2)",
+          "oklch(63% 0.1025 244.2)",
+          "oklch(75% 0.0785 244.2)",
+          "oklch(87% 0.0393 244.2)",
+          "oklch(95% 0.0131 244.2)"
+        ]
+      },
+      "added": {
+        "canonical": "#5a6800",
+        "role": "neutral",
+        "displayName": "added",
+        "tonalRamp": [
+          "oklch(15% 0.0286 118.5)",
+          "oklch(27% 0.0628 118.5)",
+          "oklch(39% 0.0971 118.5)",
+          "oklch(51% 0.1142 118.5)",
+          "oklch(63% 0.1073 118.5)",
+          "oklch(75% 0.0822 118.5)",
+          "oklch(87% 0.0411 118.5)",
+          "oklch(95% 0.0137 118.5)"
+        ]
+      },
+      "changed": {
+        "canonical": "#7b5d00",
+        "role": "neutral",
+        "displayName": "changed",
+        "tonalRamp": [
+          "oklch(15% 0.0253 86.6)",
+          "oklch(27% 0.0558 86.6)",
+          "oklch(39% 0.0862 86.6)",
+          "oklch(51% 0.1014 86.6)",
+          "oklch(63% 0.0953 86.6)",
+          "oklch(75% 0.0730 86.6)",
+          "oklch(87% 0.0365 86.6)",
+          "oklch(95% 0.0122 86.6)"
+        ]
+      },
+      "removed": {
+        "canonical": "#bd2b28",
+        "role": "neutral",
+        "displayName": "removed",
+        "tonalRamp": [
+          "oklch(15% 0.0458 27.1)",
+          "oklch(27% 0.1007 27.1)",
+          "oklch(39% 0.1556 27.1)",
+          "oklch(51% 0.1830 27.1)",
+          "oklch(63% 0.1720 27.1)",
+          "oklch(75% 0.1318 27.1)",
+          "oklch(87% 0.0659 27.1)",
+          "oklch(95% 0.0220 27.1)"
+        ]
+      },
+      "on-accent": {
+        "canonical": "#fdf6e3",
+        "role": "neutral",
+        "displayName": "on accent",
+        "tonalRamp": [
+          "oklch(15% 0.0065 90.1)",
+          "oklch(27% 0.0143 90.1)",
+          "oklch(39% 0.0221 90.1)",
+          "oklch(51% 0.0261 90.1)",
+          "oklch(63% 0.0245 90.1)",
+          "oklch(75% 0.0188 90.1)",
+          "oklch(87% 0.0094 90.1)",
+          "oklch(95% 0.0031 90.1)"
+        ]
+      },
+      "current-text": {
+        "canonical": "#3d4a4f",
+        "role": "neutral",
+        "displayName": "current text",
+        "tonalRamp": [
+          "oklch(15% 0.0047 223.1)",
+          "oklch(27% 0.0103 223.1)",
+          "oklch(39% 0.0159 223.1)",
+          "oklch(51% 0.0187 223.1)",
+          "oklch(63% 0.0175 223.1)",
+          "oklch(75% 0.0134 223.1)",
+          "oklch(87% 0.0067 223.1)",
+          "oklch(95% 0.0022 223.1)"
+        ]
+      },
+      "secondary": {
+        "canonical": "#5a6465",
+        "role": "neutral",
+        "displayName": "secondary",
+        "tonalRamp": [
+          "oklch(15% 0.0031 204.0)",
+          "oklch(27% 0.0069 204.0)",
+          "oklch(39% 0.0106 204.0)",
+          "oklch(51% 0.0125 204.0)",
+          "oklch(63% 0.0117 204.0)",
+          "oklch(75% 0.0090 204.0)",
+          "oklch(87% 0.0045 204.0)",
+          "oklch(95% 0.0015 204.0)"
+        ]
+      },
+      "sidebar": {
+        "canonical": "#f3eedd",
+        "role": "neutral",
+        "displayName": "sidebar",
+        "tonalRamp": [
+          "oklch(15% 0.0058 93.3)",
+          "oklch(27% 0.0127 93.3)",
+          "oklch(39% 0.0197 93.3)",
+          "oklch(51% 0.0231 93.3)",
+          "oklch(63% 0.0217 93.3)",
+          "oklch(75% 0.0166 93.3)",
+          "oklch(87% 0.0083 93.3)",
+          "oklch(95% 0.0028 93.3)"
+        ]
+      },
+      "line": {
+        "canonical": "#d7d4c5",
+        "role": "neutral",
+        "displayName": "line",
+        "tonalRamp": [
+          "oklch(15% 0.0051 97.6)",
+          "oklch(27% 0.0113 97.6)",
+          "oklch(39% 0.0175 97.6)",
+          "oklch(51% 0.0205 97.6)",
+          "oklch(63% 0.0193 97.6)",
+          "oklch(75% 0.0148 97.6)",
+          "oklch(87% 0.0074 97.6)",
+          "oklch(95% 0.0025 97.6)"
+        ]
+      },
+      "hover": {
+        "canonical": "#eaece1",
+        "role": "neutral",
+        "displayName": "hover",
+        "tonalRamp": [
+          "oklch(15% 0.0037 115.0)",
+          "oklch(27% 0.0081 115.0)",
+          "oklch(39% 0.0126 115.0)",
+          "oklch(51% 0.0148 115.0)",
+          "oklch(63% 0.0139 115.0)",
+          "oklch(75% 0.0106 115.0)",
+          "oklch(87% 0.0053 115.0)",
+          "oklch(95% 0.0018 115.0)"
+        ]
+      },
+      "outline": {
+        "canonical": "#7e7f7a",
+        "role": "neutral",
+        "displayName": "outline",
+        "tonalRamp": [
+          "oklch(15% 0.0019 115.8)",
+          "oklch(27% 0.0042 115.8)",
+          "oklch(39% 0.0064 115.8)",
+          "oklch(51% 0.0075 115.8)",
+          "oklch(63% 0.0071 115.8)",
+          "oklch(75% 0.0054 115.8)",
+          "oklch(87% 0.0027 115.8)",
+          "oklch(95% 0.0009 115.8)"
+        ]
+      },
+      "connector": {
+        "canonical": "#7a7e79",
+        "role": "neutral",
+        "displayName": "connector",
+        "tonalRamp": [
+          "oklch(15% 0.0022 139.4)",
+          "oklch(27% 0.0049 139.4)",
+          "oklch(39% 0.0075 139.4)",
+          "oklch(51% 0.0089 139.4)",
+          "oklch(63% 0.0083 139.4)",
+          "oklch(75% 0.0064 139.4)",
+          "oklch(87% 0.0032 139.4)",
+          "oklch(95% 0.0011 139.4)"
+        ]
+      },
+      "added-fill": {
+        "canonical": "#efebc8",
+        "role": "neutral",
+        "displayName": "added fill",
+        "tonalRamp": [
+          "oklch(15% 0.0115 101.9)",
+          "oklch(27% 0.0253 101.9)",
+          "oklch(39% 0.0392 101.9)",
+          "oklch(51% 0.0461 101.9)",
+          "oklch(63% 0.0433 101.9)",
+          "oklch(75% 0.0332 101.9)",
+          "oklch(87% 0.0166 101.9)",
+          "oklch(95% 0.0055 101.9)"
+        ]
+      },
+      "changed-fill": {
+        "canonical": "#f4e9c8",
+        "role": "neutral",
+        "displayName": "changed fill",
+        "tonalRamp": [
+          "oklch(15% 0.0112 91.7)",
+          "oklch(27% 0.0247 91.7)",
+          "oklch(39% 0.0381 91.7)",
+          "oklch(51% 0.0449 91.7)",
+          "oklch(63% 0.0422 91.7)",
+          "oklch(75% 0.0323 91.7)",
+          "oklch(87% 0.0162 91.7)",
+          "oklch(95% 0.0054 91.7)"
+        ]
+      },
+      "removed-fill": {
+        "canonical": "#f9decd",
+        "role": "neutral",
+        "displayName": "removed fill",
+        "tonalRamp": [
+          "oklch(15% 0.0094 54.3)",
+          "oklch(27% 0.0207 54.3)",
+          "oklch(39% 0.0320 54.3)",
+          "oklch(51% 0.0377 54.3)",
+          "oklch(63% 0.0354 54.3)",
+          "oklch(75% 0.0271 54.3)",
+          "oklch(87% 0.0136 54.3)",
+          "oklch(95% 0.0045 54.3)"
+        ]
+      },
+      "original": {
+        "canonical": "#1d6d67",
+        "role": "neutral",
+        "displayName": "original",
+        "tonalRamp": [
+          "oklch(15% 0.0188 187.7)",
+          "oklch(27% 0.0413 187.7)",
+          "oklch(39% 0.0639 187.7)",
+          "oklch(51% 0.0752 187.7)",
+          "oklch(63% 0.0707 187.7)",
+          "oklch(75% 0.0541 187.7)",
+          "oklch(87% 0.0271 187.7)",
+          "oklch(95% 0.0090 187.7)"
+        ]
+      },
+      "original-fill": {
+        "canonical": "#e4ecda",
+        "role": "neutral",
+        "displayName": "original fill",
+        "tonalRamp": [
+          "oklch(15% 0.0063 126.6)",
+          "oklch(27% 0.0140 126.6)",
+          "oklch(39% 0.0216 126.6)",
+          "oklch(51% 0.0254 126.6)",
+          "oklch(63% 0.0239 126.6)",
+          "oklch(75% 0.0183 126.6)",
+          "oklch(87% 0.0091 126.6)",
+          "oklch(95% 0.0030 126.6)"
+        ]
+      },
+      "danger": {
+        "canonical": "#bd2b28",
+        "role": "secondary",
+        "displayName": "danger",
+        "tonalRamp": [
+          "oklch(15% 0.0458 27.1)",
+          "oklch(27% 0.1007 27.1)",
+          "oklch(39% 0.1556 27.1)",
+          "oklch(51% 0.1830 27.1)",
+          "oklch(63% 0.1720 27.1)",
+          "oklch(75% 0.1318 27.1)",
+          "oklch(87% 0.0659 27.1)",
+          "oklch(95% 0.0220 27.1)"
+        ]
+      },
+      "demo": {
+        "canonical": "#e4ecda",
+        "role": "neutral",
+        "displayName": "demo",
+        "tonalRamp": [
+          "oklch(15% 0.0063 126.6)",
+          "oklch(27% 0.0140 126.6)",
+          "oklch(39% 0.0216 126.6)",
+          "oklch(51% 0.0254 126.6)",
+          "oklch(63% 0.0239 126.6)",
+          "oklch(75% 0.0183 126.6)",
+          "oklch(87% 0.0091 126.6)",
+          "oklch(95% 0.0030 126.6)"
+        ]
+      },
+      "demo-text": {
+        "canonical": "#1d6d67",
+        "role": "neutral",
+        "displayName": "demo text",
+        "tonalRamp": [
+          "oklch(15% 0.0188 187.7)",
+          "oklch(27% 0.0413 187.7)",
+          "oklch(39% 0.0639 187.7)",
+          "oklch(51% 0.0752 187.7)",
+          "oklch(63% 0.0707 187.7)",
+          "oklch(75% 0.0541 187.7)",
+          "oklch(87% 0.0271 187.7)",
+          "oklch(95% 0.0090 187.7)"
+        ]
+      },
+      "keyword": {
+        "canonical": "#b12d6d",
+        "role": "neutral",
+        "displayName": "keyword",
+        "tonalRamp": [
+          "oklch(15% 0.0441 355.7)",
+          "oklch(27% 0.0971 355.7)",
+          "oklch(39% 0.1501 355.7)",
+          "oklch(51% 0.1765 355.7)",
+          "oklch(63% 0.1659 355.7)",
+          "oklch(75% 0.1271 355.7)",
+          "oklch(87% 0.0636 355.7)",
+          "oklch(95% 0.0212 355.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "body",
+        "purpose": "Reader prose"
+      },
+      "headline": {
+        "displayName": "headline",
+        "purpose": "PR title"
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "Form labels"
+      },
+      "citation": {
+        "displayName": "citation",
+        "purpose": "Cited code"
+      }
+    },
+    "shadows": [
+      {
+        "name": "hover",
+        "value": "0 1px 3px #00000022",
+        "purpose": "Enabled buttons"
+      },
+      {
+        "name": "current",
+        "value": "inset 3px 0 var(--accent)",
+        "purpose": "Current PR"
+      },
+      {
+        "name": "deck",
+        "value": "0 4px 14px #00000010",
+        "purpose": "Diagram deck"
+      }
+    ],
+    "motion": [
+      {
+        "name": "mark",
+        "value": "320ms",
+        "purpose": "Node fill and stroke"
+      },
+      {
+        "name": "fade",
+        "value": "0.24s",
+        "purpose": "Node and edge opacity"
+      },
+      {
+        "name": "trace",
+        "value": "0.56s ease-out",
+        "purpose": "Focused connector"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "workspace-max-mobile",
+        "value": "760px"
+      },
+      {
+        "name": "workspace-min-desktop",
+        "value": "761px"
+      },
+      {
+        "name": "desktop-max-height",
+        "value": "800px"
+      },
+      {
+        "name": "deck-max-width",
+        "value": "560px"
+      },
+      {
+        "name": "slide-max-width",
+        "value": "500px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "description": "Starts a Build.",
+      "refersTo": "button-primary",
+      "html": "<div class=\"ds-sample\"><button class=\"ds-btn\">Start Build</button></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn{color: var(--on-accent);background: var(--accent);border-color: var(--accent);}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    },
+    {
+      "name": "Default button",
+      "kind": "button",
+      "description": "Secondary action.",
+      "refersTo": "button-default",
+      "html": "<div class=\"ds-sample\"><button class=\"ds-btn\">Cancel</button></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    },
+    {
+      "name": "Quiet button",
+      "kind": "button",
+      "description": "Closes a task.",
+      "refersTo": "button-quiet",
+      "html": "<div class=\"ds-sample\"><button class=\"ds-btn\">Done</button></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn{background: transparent;}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    },
+    {
+      "name": "Danger button",
+      "kind": "button",
+      "description": "Removes a Watched repo.",
+      "refersTo": "button-danger",
+      "html": "<div class=\"ds-sample\"><button class=\"ds-btn\">Stop watching</button></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn{background: transparent;}.ds-btn{color: var(--danger);}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    },
+    {
+      "name": "Repository",
+      "kind": "input",
+      "description": "Enter a GitHub repository.",
+      "refersTo": "input",
+      "html": "<div class=\"ds-sample\"><label class=\"ds-label\">Repository<input class=\"ds-input\" placeholder=\"owner/name\"></label></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-input{font: inherit;color: inherit;}.ds-input{border: 1px solid var(--line);border-radius: var(--radius-control);padding: 0.3rem 0.5rem;background: var(--surface);}.ds-input:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-label{display: grid;gap: 0.15rem;font-size: 0.85rem;color: var(--muted);}"
+    },
+    {
+      "name": "Demo badge",
+      "kind": "chip",
+      "description": "Identifies synthetic data.",
+      "refersTo": "demo",
+      "html": "<div class=\"ds-sample\"><span class=\"ds-demo\">Offline demo</span></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-demo{background: var(--demo);color: var(--demo-text);font-weight: 600;font-size: 0.75rem;letter-spacing: 0.01em;padding: 0.26rem 0.55rem;border-radius: var(--radius-control);}"
+    },
+    {
+      "name": "Current PR",
+      "kind": "nav",
+      "description": "Marks the open Explanation.",
+      "refersTo": "pr-current",
+      "html": "<div class=\"ds-sample\"><button class=\"ds-btn\" aria-current=\"true\"><strong><b>#104</b> Database sizes</strong></button></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn{text-align: left;width: 100%;display: grid;gap: 0.3rem;padding: 0.9rem 1.05rem;font-size: 0.94rem;margin: 0;border: 0;background: transparent;border-radius: 0;overflow-wrap: anywhere;}.ds-btn[aria-current=\"true\"]{background: var(--current);color: var(--current-text);box-shadow: inset 3px 0 var(--accent);}.ds-btn strong{font-weight: 600;line-height: 1.35;}.ds-btn b{color: var(--accent);}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    },
+    {
+      "name": "High Risk",
+      "kind": "card",
+      "description": "Expands to reveal supporting detail.",
+      "refersTo": "risk-high",
+      "html": "<div class=\"ds-sample\"><details open class=\"ds-risk\"><summary><span class=\"ds-tier\">High</span>Cache invalidation</summary>Inspect the cited change.</details></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-risk summary:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-risk summary{cursor: pointer;color: var(--accent);font-size: 0.92rem;}.ds-risk{padding: 1rem;background: var(--stage);border-left: 3px solid var(--outline);border-radius: 0 var(--radius-control) var(--radius-control) 0;margin-bottom: 0.6rem;}.ds-risk > summary{font-size: 1rem;color: var(--text);font-weight: 480;}.ds-risk{background: var(--removed-fill);border-color: var(--danger);}.ds-tier{font-size: 0.81rem;display: inline-block;font-weight: 680;text-transform: capitalize;margin-right: 0.65rem;color: var(--muted);}.ds-risk .ds-tier{color: var(--danger);}"
+    },
+    {
+      "name": "Diagram layout",
+      "kind": "custom",
+      "description": "Switches between slideshow and comparison.",
+      "refersTo": "diagram-mode",
+      "html": "<div class=\"ds-sample\"><div class=\"ds-mode\" role=\"group\" aria-label=\"Diagram layout\"><button class=\"ds-btn\" aria-pressed=\"true\">Slideshow</button><button class=\"ds-btn\" aria-pressed=\"false\">Side by side</button></div></div>",
+      "css": ".ds-sample{--radius-control:6px;--radius-panel:10px;--bg:#fdf6e3;--surface:#fefbf2;--text:#3d4a4f;--muted:#5f6562;--stage:#f8f2e0;--current:#dbe5e0;--accent:#1c679b;--added:#5a6800;--changed:#7b5d00;--removed:#bd2b28;--on-accent:#fdf6e3;--current-text:#3d4a4f;--secondary:#5a6465;--sidebar:#f3eedd;--line:#d7d4c5;--hover:#eaece1;--outline:#7e7f7a;--connector:#7a7e79;--added-fill:#efebc8;--changed-fill:#f4e9c8;--removed-fill:#f9decd;--original:#1d6d67;--original-fill:#e4ecda;--danger:#bd2b28;--demo:#e4ecda;--demo-text:#1d6d67;--keyword:#b12d6d;font:1rem/1.55 \"Public Sans Variable\",system-ui,-apple-system,\"Segoe UI\",sans-serif;color:var(--text)}.ds-mode{display: flex;align-items: center;gap: .6rem;}.ds-mode{gap: .85rem;flex-wrap: wrap;}.ds-mode .ds-btn{padding: .35rem 0;font-size: .85rem;font-weight: 550;color: var(--muted);background: transparent;border: 0;border-bottom: 2px solid transparent;border-radius: 0;}.ds-mode .ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);box-shadow: none;}.ds-btn{font: inherit;color: inherit;}.ds-btn{border: 1px solid var(--line);background: var(--surface);border-radius: var(--radius-control);padding: 0.3rem 0.75rem;cursor: pointer;}.ds-btn:disabled{opacity: 0.5;cursor: default;}.ds-btn[aria-pressed=\"true\"]{border-color: var(--accent);color: var(--accent);}.ds-btn:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;}.ds-btn:enabled:hover{border-color: var(--accent);box-shadow: 0 1px 3px #00000022;}.ds-btn:enabled:active{border-color:var(--accent)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Review Desk",
+    "overview": "Keep the desk calm and precise. The PR list holds the Reviewer's place while the open Explanation gets the widest uninterrupted space. A title and a short takeaway orient the reader before the first diagram.\n\nThe diagram is the raised focal point. Keep supporting evidence close to the claim it explains, ready to expand in place. Fine rules separate the rest of the page without the clutter of a dashboard.",
+    "keyCharacteristics": [
+      "A persistent place marker in the PR list",
+      "One lightly raised diagram surrounded by flat reading sections",
+      "Compact controls and line-level evidence on demand"
+    ],
+    "rules": [
+      {
+        "name": "The Selection Rule",
+        "body": "Pair the accent with a persistent stripe, underline or filled path control.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep the 3px current PR stripe visible while scanning the queue.",
+      "Do let open evidence exceed the 76ch claim measure.",
+      "Do preserve the 2px focus outline and its 2px offset."
+    ],
+    "donts": [
+      "Don't repeat the 10px diagram frame and shadow around every reading section.",
+      "Don't rely on a colored 3px edge alone to communicate Risk severity.",
+      "Don't use the 760px workspace breakpoint to decide when diagram controls wrap."
+    ]
+  }
+}

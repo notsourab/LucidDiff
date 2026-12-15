@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const path = "/api/watched-repos/acme/pathways/pull-requests/101";
 const openPath = "/api/explanations/open";
@@ -17,7 +17,7 @@ function citationQuery() {
 
 describe("Opening and saving Explanation files", () => {
   test("opens without watching the repo and downloads all Revisions as one reference-only JSON file", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     const original = sample.revisions[0]!;
     const document = { ...sample, revisions: [original, { ...original, number: 2 }] };
 
@@ -40,7 +40,7 @@ describe("Opening and saving Explanation files", () => {
   });
 
   test("omits standalone code from Issue and PR snapshots while preserving the rest of each Revision", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
     const original = sample.revisions[0]!;
     const issueBody = [
@@ -112,7 +112,7 @@ describe("Opening and saving Explanation files", () => {
     expect(prRevision.issue.body).toContain("   The client keeps its existing behavior.");
     expect(JSON.stringify(downloaded.body)).not.toMatch(/(?:linkedIssue|moreIssue|indentedIssue|htmlIssue|quoted|nestedList|tabIndented|unclosed)Code/);
 
-    const recipient = await startAgentWatch();
+    const recipient = await startLucidDiff();
     expect(await recipient.post(openPath, downloaded.body)).toMatchObject({
       status: 200, body: { explanation: downloaded.body, check: { passed: true } },
     });
@@ -120,7 +120,7 @@ describe("Opening and saving Explanation files", () => {
   });
 
   test("opens a failed file with marked Claims and preserves the local history", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });
     await app.post(openPath, sample);
     const edited = structuredClone(sample);
@@ -136,7 +136,7 @@ describe("Opening and saving Explanation files", () => {
   });
 
   test("can reopen a downloaded history larger than a typical command body", async () => {
-    const source = await startAgentWatch();
+    const source = await startLucidDiff();
     await source.post("/api/watched-repos", { repo: "acme/pathways" });
     const document = structuredClone(sample);
     const revision = document.revisions[0]!;
@@ -146,14 +146,14 @@ describe("Opening and saving Explanation files", () => {
     const downloaded = await fetch(source.url + path + "/explanation/file");
     const file = await downloaded.text();
     expect(file.length).toBeGreaterThan(1_000_000);
-    const recipient = await startAgentWatch();
+    const recipient = await startLucidDiff();
     const reopened = await recipient.post(openPath, JSON.parse(file));
     expect(reopened.status).toBe(200);
     expect(reopened.body.explanation).toEqual(document);
   });
 
   test("keeps a successfully Checked but divergent imported history separate from the local file", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     await app.post("/api/watched-repos", { repo: "acme/pathways" });
     await app.post(openPath, sample);
     const later = structuredClone(sample);
@@ -171,7 +171,7 @@ describe("Opening and saving Explanation files", () => {
     const pr = repo!.pullRequests.find(({ number }) => number === 101)!;
     pr.headSha = "e".repeat(40);
     repo!.details![101]!.commits.push(pr.headSha);
-    const app = await startAgentWatch({ github: new FakeGitHub(repositories) });
+    const app = await startLucidDiff({ github: new FakeGitHub(repositories) });
     const revision = sample.revisions[0]!;
     const { quiz: _quiz, risks, ...previousRevision } = revision;
     const older = {
@@ -189,7 +189,7 @@ describe("Opening and saving Explanation files", () => {
   });
 
   test("opens the divergent session Revision when Refresh finds that it already explains the head", async () => {
-    const app = await startAgentWatch();
+    const app = await startLucidDiff();
     await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
     const previous = "a123456789012345678901234567890123456789";
     const historical = structuredClone(sample);
@@ -217,7 +217,7 @@ describe("Opening and saving Explanation files", () => {
   });
 
   test("opens an Explanation without GitHub access and withholds all code", async () => {
-    const app = await startAgentWatch({ github: new FakeGitHub([]) });
+    const app = await startLucidDiff({ github: new FakeGitHub([]) });
 
     const opened = await app.post(openPath, sample);
     expect(opened).toMatchObject({ status: 200, body: {

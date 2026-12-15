@@ -11,7 +11,7 @@ import { ok } from "../src/server/lib/result.js";
 import { relationId, type MapComponent, type MapMerge, type MapRelation } from "../src/shared/codebase-map.js";
 import type { CodeReference, Revision } from "../src/shared/explanation.js";
 import { FakeGitHub, type RecordedRepository } from "./support/fake-github.js";
-import { startAgentWatch, stopAll, type ApiResponse, type TestAgentWatch } from "./support/harness.js";
+import { startLucidDiff, stopAll, type ApiResponse, type TestLucidDiff } from "./support/harness.js";
 
 const REPO = "acme/pathways";
 const PATH = `/api/watched-repos/${REPO}`;
@@ -387,7 +387,7 @@ async function setup(clone: string) {
     async challenge() { return { refuted: false }; },
     async buildMap(input) { return architecture(input.commit, input.commit === search); },
   };
-  const app = await startAgentWatch({ github, mapGitHub, pullRequestContext, builder, clientDir: resolve("dist/client") });
+  const app = await startLucidDiff({ github, mapGitHub, pullRequestContext, builder, clientDir: resolve("dist/client") });
   ensure(await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" }), 201);
   ensure(await app.put("/api/settings/builder", { preset: "custom", command: ["synthetic-demo-builder"], clonePaths: { [REPO]: clone } }), 200);
   ensure(await app.post(`${PATH}/map`, {}), 200);
@@ -410,7 +410,7 @@ function ensure(response: ApiResponse, status: number): ApiResponse {
   return response;
 }
 
-async function seed(app: TestAgentWatch, pr: number, headSha: string, base: string) {
+async function seed(app: TestLucidDiff, pr: number, headSha: string, base: string) {
   const path = `${PATH}/pull-requests/${pr}`;
   const estimate = ensure(await app.get(`${path}/build-estimate`), 200);
   if (estimate.body.headSha !== headSha) throw new Error(`Synthetic PR #${pr} estimate used the wrong head.`);

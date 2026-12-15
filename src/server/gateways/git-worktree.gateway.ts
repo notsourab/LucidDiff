@@ -23,7 +23,7 @@ export async function withGitWorktree<T>(request: WorktreeRequest, use: (path: s
   if (!isRepositoryId(repository) || !isCommit(headSha) || !fetchRef.startsWith("refs/")) {
     throw new Error("GitHub returned an invalid repository or commit for the checkout.");
   }
-  const temporary = await mkdtemp(join(tmpdir(), "agentwatch-build-"));
+  const temporary = await mkdtemp(join(tmpdir(), "luciddiff-build-"));
   const clone = clonePath ?? join(temporary, "clone");
   const worktree = join(temporary, "worktree");
   let added = false;

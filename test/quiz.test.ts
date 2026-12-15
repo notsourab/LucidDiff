@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import sample from "./fixtures/explanations/learner-search.v1.json" with { type: "json" };
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const pr = "/api/watched-repos/acme/pathways/pull-requests/101";
 
@@ -40,7 +40,7 @@ it("opens an Explanation that has no Quiz questions", async () => {
 });
 
 async function openExplanation(document: unknown) {
-  const app = await startAgentWatch();
+  const app = await startLucidDiff();
   expect((await app.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" })).status).toBe(201);
   const directory = join(app.dataDir, "explanations", "acme", "pathways");
   await mkdir(directory, { recursive: true });

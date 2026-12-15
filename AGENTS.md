@@ -1,4 +1,4 @@
-# agentWatch
+# LucidDiff
 
 A local TypeScript app for understanding agent-written PRs. The React viewer lives in `src/client/` and the local API in `src/server/`.
 
@@ -6,7 +6,7 @@ A local TypeScript app for understanding agent-written PRs. The React viewer liv
 
 ### Issue tracker
 
-Issues live in GitHub Issues on `notsourab/agentWatch` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `notsourab/LucidDiff` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

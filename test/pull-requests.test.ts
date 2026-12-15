@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, test } from "vitest";
 import type { PullRequest } from "../src/server/domain/github.js";
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 afterEach(stopAll);
 
 describe("PR list", () => {
   test("lists a Watched repo's open PRs waiting for review, each Not yet explained and linked to GitHub", async () => {
-    const agentWatch = await startAgentWatch();
-    await agentWatch.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+    const lucidDiff = await startLucidDiff();
+    await lucidDiff.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
 
-    const response = await agentWatch.get("/api/watched-repos/acme/pathways/pull-requests?state=open");
+    const response = await lucidDiff.get("/api/watched-repos/acme/pathways/pull-requests?state=open");
 
     expect(response.status).toBe(200);
     expect(response.body.pullRequests).toEqual([
@@ -38,10 +38,10 @@ describe("PR list", () => {
   });
 
   test("reaches the Watched repo's merged PRs, most recently merged first", async () => {
-    const agentWatch = await startAgentWatch();
-    await agentWatch.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
+    const lucidDiff = await startLucidDiff();
+    await lucidDiff.post("/api/watched-repos", { repo: "acme/pathways", baseBranch: "qa" });
 
-    const response = await agentWatch.get("/api/watched-repos/acme/pathways/pull-requests?state=merged");
+    const response = await lucidDiff.get("/api/watched-repos/acme/pathways/pull-requests?state=merged");
 
     expect(response.status).toBe(200);
     expect(
@@ -57,10 +57,10 @@ describe("PR list", () => {
       pullRequest(n, { isDraft: true, updatedAt: hoursAfter(EPOCH, 200 - n) }),
     );
     const ready = pullRequest(500, { updatedAt: EPOCH });
-    const agentWatch = await startAgentWatch({ github: busyRepo([...drafts, ready]) });
-    await agentWatch.post("/api/watched-repos", { repo: "acme/busy" });
+    const lucidDiff = await startLucidDiff({ github: busyRepo([...drafts, ready]) });
+    await lucidDiff.post("/api/watched-repos", { repo: "acme/busy" });
 
-    const response = await agentWatch.get("/api/watched-repos/acme/busy/pull-requests?state=open");
+    const response = await lucidDiff.get("/api/watched-repos/acme/busy/pull-requests?state=open");
 
     expect(response.body.pullRequests.map((pr: { number: number }) => pr.number)).toEqual([500]);
   });
@@ -71,10 +71,10 @@ describe("PR list", () => {
       .reverse()
       .map((n) => merged(n, hoursAfter(EPOCH, n)));
     const mergedLast = merged(1, hoursAfter(EPOCH, 100));
-    const agentWatch = await startAgentWatch({ github: busyRepo([...others, mergedLast]) });
-    await agentWatch.post("/api/watched-repos", { repo: "acme/busy" });
+    const lucidDiff = await startLucidDiff({ github: busyRepo([...others, mergedLast]) });
+    await lucidDiff.post("/api/watched-repos", { repo: "acme/busy" });
 
-    const response = await agentWatch.get("/api/watched-repos/acme/busy/pull-requests?state=merged");
+    const response = await lucidDiff.get("/api/watched-repos/acme/busy/pull-requests?state=merged");
 
     expect(response.body.pullRequests[0].number).toBe(1);
   });
@@ -86,10 +86,10 @@ describe("PR list", () => {
       updatedAt: hoursAfter(EPOCH, 1000 + n),
     }));
     const recent = range(101, 150).map((n) => merged(n, hoursAfter(EPOCH, n)));
-    const agentWatch = await startAgentWatch({ github: busyRepo([...commentedOn, ...recent]) });
-    await agentWatch.post("/api/watched-repos", { repo: "acme/busy" });
+    const lucidDiff = await startLucidDiff({ github: busyRepo([...commentedOn, ...recent]) });
+    await lucidDiff.post("/api/watched-repos", { repo: "acme/busy" });
 
-    const response = await agentWatch.get("/api/watched-repos/acme/busy/pull-requests?state=merged");
+    const response = await lucidDiff.get("/api/watched-repos/acme/busy/pull-requests?state=merged");
 
     // The 100 most recently updated are the 60 commented-on and merges 111-150, so merges
     // 101-110 are out of reach: listing anything merged before them would skip them.
@@ -127,7 +127,7 @@ function merged(number: number, mergedAt: string): PullRequest {
   return pullRequest(number, { state: "merged", mergedAt, updatedAt: mergedAt });
 }
 
-/** A Watched repo with more PRs than agentWatch fetches at once, in gh's newest-opened-first order. */
+/** A Watched repo with more PRs than LucidDiff fetches at once, in gh's newest-opened-first order. */
 function busyRepo(pullRequests: PullRequest[]): FakeGitHub {
   return new FakeGitHub([
     { id: "acme/busy", url: "https://github.com/acme/busy", defaultBranch: "main", pullRequests },

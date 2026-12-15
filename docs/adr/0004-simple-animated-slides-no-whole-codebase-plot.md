@@ -1,8 +1,8 @@
 # Diagrams are simple animated slides; the Codebase map is never drawn as one whole-codebase plot
 
-Supersedes the Codebase map half of [ADR 0003](0003-sigma-for-the-map-own-svg-forms-for-explanations.md). The other half stands: Explanations still draw classic diagram forms in agentWatch's own animated SVG.
+Supersedes the Codebase map half of [ADR 0003](0003-sigma-for-the-map-own-svg-forms-for-explanations.md). The other half stands: Explanations still draw classic diagram forms in LucidDiff's own animated SVG.
 
-An Explanation exists so that a Reviewer internalises the core of a change. A dense, high-fidelity plot that pans and zooms smoothly works against that: it gives the Reviewer something impressive to explore at the moment they need to take in a few things. So agentWatch draws small diagrams and presents them like slides, one idea at a time, with the animation carrying the change from before to after.
+An Explanation exists so that a Reviewer internalises the core of a change. A dense, high-fidelity plot that pans and zooms smoothly works against that: it gives the Reviewer something impressive to explore at the moment they need to take in a few things. So LucidDiff draws small diagrams and presents them like slides, one idea at a time, with the animation carrying the change from before to after.
 
 - **Every diagram is a slide.** It makes one point and moves forward a step at a time when the Reviewer asks.
 - **Detail is nested by level.** A diagram is drawn at one level of the system and shows only what belongs to that level. The app level shows the services and how they connect, not what is inside them. A change inside a backend service is drawn at that service's level, with as much detail as the change needs, and the rest of the app appears only as the service's neighbours. So a diagram may hold many elements, but never the elements of every level at once.
@@ -18,7 +18,7 @@ An Explanation exists so that a Reviewer internalises the core of a change. A de
 
 ## Consequences
 
-- **One renderer.** agentWatch's own SVG components draw everything, so there is no renderer seam (`setGraph`, `setCamera`) to keep.
+- **One renderer.** LucidDiff's own SVG components draw everything, so there is no renderer seam (`setGraph`, `setCamera`) to keep.
 - **The prototype in PR #22 is not merged.** Its SVG diagram forms are a starting point for the slide style; its Sigma map and benchmark are discarded.
 - **Issue #24 is closed.** It confirmed Sigma's frame times on other laptops, which no longer matters.
 - **The 60 fps criteria come out of the spec (#1) and of #10, #11 and #20.** What replaces them is the nesting rule: one level per diagram.

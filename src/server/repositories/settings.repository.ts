@@ -22,7 +22,7 @@ interface SettingsFileV1 extends Settings {
   version: 1;
 }
 
-/** Settings kept as JSON in the agentWatch data directory. */
+/** Settings kept as JSON in the LucidDiff data directory. */
 export class FileSettingsRepository implements SettingsRepository {
   private readonly path: string;
 
@@ -44,7 +44,7 @@ export class FileSettingsRepository implements SettingsRepository {
     } catch {
       return this.unreadable("it is not valid JSON");
     }
-    if (!isSettingsFileV1(file)) return this.unreadable("it is not an agentWatch settings file (version 1)");
+    if (!isSettingsFileV1(file)) return this.unreadable("it is not a LucidDiff settings file (version 1)");
     return ok({ watchedRepos: file.watchedRepos, currentRepo: file.currentRepo });
   }
 

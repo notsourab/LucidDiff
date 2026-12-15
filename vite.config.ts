@@ -15,7 +15,7 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "http://127.0.0.1:4317",
-        // agentWatch answers only its own Host and Origin; present the proxied call as its own.
+        // LucidDiff answers only its own Host and Origin; present the proxied call as its own.
         changeOrigin: true,
         configure: (proxy) => proxy.on("proxyReq", (request) => request.removeHeader("origin")),
       },

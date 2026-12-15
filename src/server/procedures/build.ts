@@ -65,7 +65,11 @@ delivered, outOfScope, and uncertainty are arrays of claims. A claim is {id, tex
 is {file, commit, startLine, endLine}. A Risk is a claim with severity, challenged and, where applicable, reviewLimit. Each Block is
 {kind, title, claims, question}, with terraformPlan on infrastructure Blocks. unappliedSuggestions is {count, links}. Each Quiz question is
 {id, question, options, answer, explanation}; answer is a zero-based index into options, and explanation is a claim.
-Use unique claim IDs and an empty array for an empty list. Do not calculate Coverage or give an approval verdict.
+Use unique claim IDs across all sections, including Block claims and Quiz explanations. Use an empty array
+for an empty list. Before returning, check every new citation against the numbered lines in the worktree.
+Use the exact pullRequest.headSha for worktree files and inclusive, one-based ranges within the file.
+For deleted lines use the PR base commit and its line numbers only when verified. Do not calculate Coverage
+or give an approval verdict.
 `;
 
 export const STANDALONE_DIAGRAMS = `

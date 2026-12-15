@@ -180,7 +180,8 @@ const TABS: { state: PullRequestState; label: string }[] = [
 ];
 
 function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch: string; initial: number | null }) {
-  const [state, setState] = useState<PullRequestState>(initial ? "merged" : "open");
+  const saved = !initial && history.state?.reader?.repo === repo ? history.state.reader : null;
+  const [state, setState] = useState<PullRequestState>(initial || saved?.state === "merged" ? "merged" : "open");
   const [list, setList] = useState<Load<PullRequest[]>>({ kind: "loading" });
 
   useEffect(() => {
@@ -195,13 +196,28 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
     };
   }, [repo, state]);
 
-  const [selected, select] = useState<number | null>(initial ?? (demo && state === "open" ? 104 : null));
+  const [selected, select] = useState<number | null>(initial ?? saved?.selected ?? (demo && state === "open" ? 104 : null));
+  useEffect(() => {
+    history.replaceState({ ...history.state, reader: { repo, state, selected } }, "");
+  }, [repo, state, selected]);
   const [focus, setFocus] = useState(false);
   const [query, search] = useState("");
+  const [explanationFilter, setExplanationFilter] = useState("all");
   const items = list.kind === "loaded" ? list.value : [];
-  const visible = items.filter((pr) =>
-    `#${pr.number} ${pr.title} ${pr.author}`.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const term = query.trim().toLowerCase();
+  const visible = items.filter((pr) => {
+    if (!`#${pr.number} ${pr.title} ${pr.author}`.toLowerCase().includes(term)) return false;
+    if (explanationFilter === "all") return true;
+    if (pr.promotion) return false;
+    const { revision, newerCommits } = pr.explanation;
+    switch (explanationFilter) {
+      case "has": return !!revision;
+      case "current": return !!revision && !newerCommits;
+      case "stale": return !!revision && !!newerCommits;
+      case "missing": return !revision;
+      default: return false;
+    }
+  });
   const active = items.find((pr) => pr.number === selected);
   return (
     <div className={active ? "workspace reading" : "workspace"} data-focus={!!active && focus}>
@@ -235,6 +251,18 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
           value={query}
           onChange={(e) => search(e.target.value)}
         />
+        <select
+          className="explanation-filter"
+          aria-label="Filter by explanation status"
+          value={explanationFilter}
+          onChange={(event) => setExplanationFilter(event.target.value)}
+        >
+          <option value="all">All PRs</option>
+          <option value="has">Has explanation</option>
+          <option value="current">Up to date</option>
+          <option value="stale">Needs update</option>
+          <option value="missing">No explanation</option>
+        </select>
         {list.kind === "loading" && <p role="status">Loading PRs…</p>}
         {list.kind === "failed" && (
           <p role="alert" className="error">
@@ -242,7 +270,9 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
           </p>
         )}
         {list.kind === "loaded" && !visible.length && (
-          <p className="muted">{query ? "No matches." : "No pull requests here."}</p>
+          <p className="muted" role="status">
+            {term || explanationFilter !== "all" ? "No matching PRs." : "No pull requests here."}
+          </p>
         )}
         <ul className="prs">
           {visible.map((pr) => (
@@ -255,15 +285,30 @@ function PullRequests({ repo, baseBranch, initial }: { repo: string; baseBranch:
                   window.scrollTo(0, 0);
                 }}
               >
-                <span className="meta">
-                  <b>#{pr.number}</b> by {pr.author}
+                <span className="meta pr-heading">
+                  <span><b>#{pr.number}</b> by {pr.author}</span>
+                  {!!pr.explanation.revision && (
+                    <svg
+                      className="pr-explanation"
+                      data-stale={pr.explanation.newerCommits}
+                      width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                      strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" role="img"
+                    >
+                      <title>
+                        {pr.explanation.newerCommits ? "Explanation needs update" : "Explanation up to date"}
+                        {` · Revision ${pr.explanation.revision}`}
+                      </title>
+                      <path d="M4 2h8l4 4v12H4z M12 2v4h4" />
+                      <path d={pr.explanation.newerCommits ? "M10 9v3 M10 15h.01" : "M7 12l2 2 4-5"} />
+                    </svg>
+                  )}
                 </span>
                 <strong>{pr.title}</strong>
                 {pr.mixedPurpose && <small className="stale">Mixed purpose</small>}
                 {pr.promotion ? (
                   <small>Promotion</small>
                 ) : !pr.explanation.revision ? (
-                  <small>Not yet explained</small>
+                  <span className="visually-hidden">Not yet explained</span>
                 ) : (
                   pr.explanation.newerCommits && <small className="stale">Newer commits available</small>
                 )}

@@ -16,7 +16,7 @@ export interface ApiResponse {
   body: any;
 }
 
-export interface TestAgentWatch {
+export interface TestLucidDiff {
   url: string;
   dataDir: string;
   get(path: string): Promise<ApiResponse>;
@@ -27,11 +27,11 @@ export interface TestAgentWatch {
   /** Sends exactly these headers, as a browser on another site might (fetch can't set Host). */
   raw(method: string, path: string, headers: Record<string, string>, body?: string): Promise<{ status: number; text: string }>;
   /** Stops this process and starts a new one on the same data directory. */
-  restart(): Promise<TestAgentWatch>;
+  restart(): Promise<TestLucidDiff>;
   close(): Promise<void>;
 }
 
-const running: TestAgentWatch[] = [];
+const running: TestLucidDiff[] = [];
 const dataDirs: string[] = [];
 const emptyContext: PullRequestContextGateway = {
   async listPromotions() { return ok([]); },
@@ -39,8 +39,8 @@ const emptyContext: PullRequestContextGateway = {
   async listReviewThreads() { return err({ kind: "not-found" }); },
 };
 
-/** Starts agentWatch on a free port against a fake GitHub and a fresh data directory. */
-export async function startAgentWatch(
+/** Starts LucidDiff on a free port against a fake GitHub and a fresh data directory. */
+export async function startLucidDiff(
   options: {
     github?: GitHubGateway;
     mapGitHub?: MapGitHubGateway;
@@ -49,7 +49,7 @@ export async function startAgentWatch(
     dataDir?: string;
     clientDir?: string;
   } = {},
-): Promise<TestAgentWatch> {
+): Promise<TestLucidDiff> {
   const dataDir = options.dataDir ?? (await freshDataDir());
   const github = options.github ?? new FakeGitHub();
   const server = await startServer({
@@ -63,7 +63,7 @@ export async function startAgentWatch(
     logLevel: "silent",
   });
   const instance = wrap(server, dataDir, () =>
-    startAgentWatch({ ...options, github, dataDir }),
+    startLucidDiff({ ...options, github, dataDir }),
   );
   running.push(instance);
   return instance;
@@ -76,7 +76,7 @@ export async function stopAll(): Promise<void> {
 }
 
 async function freshDataDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "agentwatch-test-"));
+  const dir = await mkdtemp(join(tmpdir(), "luciddiff-test-"));
   dataDirs.push(dir);
   return dir;
 }
@@ -84,8 +84,8 @@ async function freshDataDir(): Promise<string> {
 function wrap(
   server: RunningServer,
   dataDir: string,
-  restartWith: () => Promise<TestAgentWatch>,
-): TestAgentWatch {
+  restartWith: () => Promise<TestLucidDiff>,
+): TestLucidDiff {
   const call = async (method: string, path: string, body?: unknown): Promise<ApiResponse> => {
     const response = await fetch(server.url + path, {
       method,

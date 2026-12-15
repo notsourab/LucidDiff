@@ -28,7 +28,7 @@ export function createHttpServer({ routes, clientDir, log, port }: HttpServerOpt
     );
     handle(request, response, url, method).catch((error: unknown) => {
       requestLog.error({ err: error }, "request failed");
-      if (!response.headersSent) send(response, errorReply(500, "internal", "Something went wrong in agentWatch"));
+      if (!response.headersSent) send(response, errorReply(500, "internal", "Something went wrong in LucidDiff"));
       else response.destroy();
     });
   });

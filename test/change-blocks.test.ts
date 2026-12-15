@@ -9,7 +9,7 @@ import type { BuildInput } from "../src/server/gateways/builder.gateway.js";
 import { err, ok } from "../src/server/lib/result.js";
 import type { Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 interface RecordedChange { path: string; before: string; after: string }
 
@@ -177,11 +177,11 @@ class ChangeGitHub extends FakeGitHub {
 async function fixture(
   number: number, changes: RecordedChange[], description: string, revise: (input: BuildInput) => Revision,
 ) {
-  const clone = await mkdtemp(join(tmpdir(), "agentwatch-block-fixture-"));
+  const clone = await mkdtemp(join(tmpdir(), "luciddiff-block-fixture-"));
   clones.push(clone);
   await git(clone, "init", "-b", "qa");
   await git(clone, "config", "user.email", "test@example.com");
-  await git(clone, "config", "user.name", "agentWatch tests");
+  await git(clone, "config", "user.name", "LucidDiff tests");
   await Promise.all(changes.map((change) => writeFile(join(clone, change.path), change.before + "\n")));
   await git(clone, "add", ".");
   await git(clone, "commit", "-m", "Record Base branch");
@@ -192,7 +192,7 @@ async function fixture(
   const head = await git(clone, "rev-parse", "HEAD");
   const recorded = FakeGitHub.recorded()[0]!.pullRequests.find((pr) => pr.number === number)!;
   const github = new ChangeGitHub({ ...recorded, description, baseSha, headSha: head, headBranch: "recorded-change" }, changes);
-  const app = await startAgentWatch({ github, builder: { async build(input) { return revise(input); } } });
+  const app = await startLucidDiff({ github, builder: { async build(input) { return revise(input); } } });
   expect((await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" })).status).toBe(201);
   expect((await app.put("/api/settings/builder", { command: ["fake-builder"], clonePaths: { [REPO]: clone } })).status).toBe(200);
   return { app, head, prPath: `${API}/pull-requests/${number}` };

@@ -1,15 +1,15 @@
 # Helping Reviewers comprehend a PR quickly: what the evidence says
 
-Research compiled 2026-12-04 for the design of the agentWatch **Explanation**. Terms follow [GLOSSARY.md](../../GLOSSARY.md): a **PR** is authored by an **Agent** to fulfil an **Issue**; a **Reviewer** is any **Teammate** reading the Explanation; the **Explanation** is what agentWatch shows that Reviewer.
+Research compiled 2026-12-04 for the design of the LucidDiff **Explanation**. Terms follow [GLOSSARY.md](../../GLOSSARY.md): a **PR** is authored by an **Agent** to fulfil an **Issue**; a **Reviewer** is any **Teammate** reading the Explanation; the **Explanation** is what LucidDiff shows that Reviewer.
 
 ## How to read this document
 
-- Each section has two parts. **What studies found** reports results and links to the source. **Inference** is our reading of those results for agentWatch; no study says it.
+- Each section has two parts. **What studies found** reports results and links to the source. **Inference** is our reading of those results for LucidDiff; no study says it.
 - Every claim links to the page that was opened when the source was checked. Markers after a link:
   - **†** only the abstract, a bibliographic record, or a summary of the page was read, so treat details as lower-confidence.
   - **‡** not peer reviewed (arXiv preprint, vendor or first-party industry report, design guidance).
   - No marker: the finding was read in the paper's own text.
-- Numbers keep their context (sample, setting, what was measured). Most learning-science results come from students learning new material; most code-review results come from Reviewers who do read the diff. Neither population is the Reviewer agentWatch is designed for, who skims and does not read the diff. That gap runs through every section.
+- Numbers keep their context (sample, setting, what was measured). Most learning-science results come from students learning new material; most code-review results come from Reviewers who do read the diff. Neither population is the Reviewer LucidDiff is designed for, who skims and does not read the diff. That gap runs through every section.
 - Some well-known sources could not be opened and are left out or listed under [Sources not used](#sources-checked-but-not-used). Examples: Green & Petre's cognitive-dimensions papers, Paivio's dual-coding papers, and Wickens & Dixon's reliability threshold.
 
 ## Summary
@@ -153,7 +153,7 @@ Other studies agree:
   3. What else does it touch, or should it have touched?
   4. What could break?
 
-  Items 1 and 2 are cheap. Items 3 and 4 are where people fail, so they are where agentWatch can add most.
+  Items 1 and 2 are cheap. Items 3 and 4 are where people fail, so they are where LucidDiff can add most.
 - The defects review misses share one trait: the evidence is not on the screen. It sits in another file, in a non-code file, at the bottom of the list, or in a security property with no visible pattern. An Explanation that only summarises the diff inherits these blind spots. One that brings off-screen evidence on screen targets them directly.
 - Agent PRs combine the worst measured conditions: large, multi-purpose, little human review, and long, fluent descriptions that are sometimes wrong. Reviewers anchor on AI-provided material. The Explanation's independence from the PR author is therefore a requirement, not a nicety.
 
@@ -487,7 +487,7 @@ Three layers, set by position, by what Reviewers ask first, and by what experts 
 
 ### Inference
 
-- **A richer, more polished Explanation should be expected to raise approval rates by itself**, including approvals of wrong PRs. This is the central design risk, because agentWatch's Reviewers will not read the diff to correct it.
+- **A richer, more polished Explanation should be expected to raise approval rates by itself**, including approvals of wrong PRs. This is the central design risk, because LucidDiff's Reviewers will not read the diff to correct it.
 - **Every claim should carry its evidence inline:** the lines of code, shown on hover or in place rather than as a footnote. The claims should be generated so they can be checked mechanically against the code.
   - Citations the Reviewer can see and that are actually correct reduce over-reliance.
   - Citations that merely exist raise trust indiscriminately.

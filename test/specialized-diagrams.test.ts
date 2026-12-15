@@ -11,7 +11,7 @@ import { err, ok } from "../src/server/lib/result.js";
 import { relationId, type ComponentKind, type MapComponent, type MapRelation } from "../src/shared/codebase-map.js";
 import type { Revision } from "../src/shared/explanation.js";
 import { FakeGitHub } from "./support/fake-github.js";
-import { startAgentWatch, stopAll } from "./support/harness.js";
+import { startLucidDiff, stopAll } from "./support/harness.js";
 
 const REPO = "acme/pathways";
 const repoPath = `/api/watched-repos/${REPO}`;
@@ -163,11 +163,11 @@ class SpecializedGitHub extends FakeGitHub implements MapGitHubGateway {
 }
 
 async function fixture(recorded: Case, map: "matching" | "missing" | "stale" = "matching", respond?: BuilderGateway["build"]) {
-  const clone = await mkdtemp(join(tmpdir(), "agentwatch-diagram-fixture-"));
+  const clone = await mkdtemp(join(tmpdir(), "luciddiff-diagram-fixture-"));
   clones.push(clone);
   await git(clone, "init", "-b", "qa");
   await git(clone, "config", "user.email", "test@example.com");
-  await git(clone, "config", "user.name", "agentWatch tests");
+  await git(clone, "config", "user.name", "LucidDiff tests");
   await writeFile(join(clone, recorded.path), recorded.before);
   await git(clone, "add", recorded.path);
   await git(clone, "commit", "-m", "Record Base branch");
@@ -191,7 +191,7 @@ async function fixture(recorded: Case, map: "matching" | "missing" | "stale" = "
       return revision(input, recorded);
     },
   };
-  const app = await startAgentWatch({ github, mapGitHub: github, builder });
+  const app = await startLucidDiff({ github, mapGitHub: github, builder });
   expect((await app.post("/api/watched-repos", { repo: REPO, baseBranch: "qa" })).status).toBe(201);
   expect((await app.put("/api/settings/builder", { command: ["fake-builder"], clonePaths: { [REPO]: clone } })).status).toBe(200);
   if (map !== "missing") expect((await app.post(`${repoPath}/map`, {})).status).toBe(200);
